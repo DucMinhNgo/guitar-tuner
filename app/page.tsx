@@ -257,24 +257,24 @@ export default function AdvancedTuner() {
   };
 
   return (
-    <main class="bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 min-h-screen flex flex-col items-center justify-center p-4 text-white font-sans relative">
+    <main className="bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 min-h-screen flex flex-col items-center justify-center p-4 text-white font-sans relative">
       
       {/* KHỐI TUNER CHÍNH */}
-      <div class="bg-slate-900/60 backdrop-blur-2xl p-6 rounded-3xl border border-slate-800/80 w-full max-w-sm text-center shadow-2xl relative overflow-hidden">
+      <div className="bg-slate-900/60 backdrop-blur-2xl p-6 rounded-3xl border border-slate-800/80 w-full max-w-sm text-center shadow-2xl relative overflow-hidden">
         
         {/* POPUP THÔNG BÁO THÀNH CÔNG (HIỆU ỨNG ĐẸP) */}
         {showSuccess && (
-          <div class="absolute inset-0 bg-slate-950/95 z-50 flex flex-col items-center justify-center p-6 animate-fade-in">
-            <div class="w-16 h-16 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center justify-center text-3xl mb-4 shadow-[0_0_30px_rgba(16,185,129,0.4)] animate-bounce">
+          <div className="absolute inset-0 bg-slate-950/95 z-50 flex flex-col items-center justify-center p-6 animate-fade-in">
+            <div className="w-16 h-16 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center justify-center text-3xl mb-4 shadow-[0_0_30px_rgba(16,185,129,0.4)] animate-bounce">
               🎉
             </div>
-            <h2 class="text-2xl font-black text-emerald-400 tracking-tight">Tuyệt Vời!</h2>
-            <p class="text-sm text-slate-400 mt-2 px-4">
+            <h2 className="text-2xl font-black text-emerald-400 tracking-tight">Tuyệt Vời!</h2>
+            <p className="text-sm text-slate-400 mt-2 px-4">
               Đã chỉnh chuẩn chính xác toàn bộ {INSTRUMENTS[insType].notes.length} dây của đàn {INSTRUMENTS[insType].name}!
             </p>
             <button
               onClick={resetTunerStatus}
-              class="mt-8 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition-all hover:scale-105 active:scale-95"
+              className="mt-8 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm tracking-wide shadow-lg shadow-emerald-500/20 transition-all hover:scale-105 active:scale-95"
             >
               CHỈNH LẠI TỪ ĐẦU
             </button>
@@ -282,12 +282,12 @@ export default function AdvancedTuner() {
         )}
 
         {/* CHỌN NHẠC CỤ */}
-        <div class="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 mb-6">
+        <div className="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 mb-6">
           {(Object.keys(INSTRUMENTS) as InstrumentKey[]).map((key) => (
             <button
               key={key}
               onClick={() => setInsType(key)}
-              class={`flex-1 py-2 text-sm font-bold rounded-lg transition-all capitalize ${
+              className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all capitalize ${
                 insType === key ? "bg-slate-800 text-emerald-400 border border-slate-700 shadow-sm" : "text-slate-500 hover:text-slate-300"
               }`}
             >
@@ -297,18 +297,18 @@ export default function AdvancedTuner() {
         </div>
 
         {/* CHỌN CHẾ ĐỘ CHỈNH */}
-        <div class="flex items-center justify-between mb-6 px-1">
-          <span class="text-sm font-semibold tracking-wider text-slate-400 uppercase">Chế độ:</span>
-          <div class="flex bg-slate-950/50 rounded-lg p-0.5 border border-slate-800/60 text-xs">
+        <div className="flex items-center justify-between mb-6 px-1">
+          <span className="text-sm font-semibold tracking-wider text-slate-400 uppercase">Chế độ:</span>
+          <div className="flex bg-slate-950/50 rounded-lg p-0.5 border border-slate-800/60 text-xs">
             <button
               onClick={() => setMode("auto")}
-              class={`px-3 py-1.5 font-bold rounded-md transition-all ${mode === "auto" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
+              className={`px-3 py-1.5 font-bold rounded-md transition-all ${mode === "auto" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
             >
               Tự Động
             </button>
             <button
               onClick={() => setMode("manual")}
-              class={`px-3 py-1.5 font-bold rounded-md transition-all ${mode === "manual" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
+              className={`px-3 py-1.5 font-bold rounded-md transition-all ${mode === "manual" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
             >
               Thủ Công
             </button>
@@ -316,36 +316,36 @@ export default function AdvancedTuner() {
         </div>
 
         {/* ĐỒ HỌA KIM ĐO */}
-        <div class="relative w-60 h-60 mx-auto flex items-center justify-center mb-4">
-          <canvas ref={canvasRef} width={240} height={240} class="absolute inset-0 w-full h-full" />
-          <div class="text-center z-10">
-            <span class={`text-6xl font-black tracking-tighter transition-all duration-200 ${
+        <div className="relative w-60 h-60 mx-auto flex items-center justify-center mb-4">
+          <canvas ref={canvasRef} width={240} height={240} className="absolute inset-0 w-full h-full" />
+          <div className="text-center z-10">
+            <span className={`text-6xl font-black tracking-tighter transition-all duration-200 ${
               noteName === "--" ? "text-slate-700" : Math.abs(cents) < 3 ? "text-emerald-400 drop-shadow-[0_0_20px_rgba(16,185,129,0.5)]" : "text-amber-500"
             }`}>
               {noteName}
             </span>
-            <p class="text-xs font-mono text-slate-500 mt-2 tracking-wide">{cents} cents</p>
+            <p className="text-xs font-mono text-slate-500 mt-2 tracking-wide">{cents} cents</p>
           </div>
         </div>
 
-        <div class="text-xs font-mono text-slate-500 mb-6 bg-slate-950/30 py-1.5 rounded-lg border border-slate-800/40 inline-block px-4">
-          Hz: <span class="text-emerald-500 font-bold">{frequency.toFixed(1)}</span>
+        <div className="text-xs font-mono text-slate-500 mb-6 bg-slate-950/30 py-1.5 rounded-lg border border-slate-800/40 inline-block px-4">
+          Hz: <span className="text-emerald-500 font-bold">{frequency.toFixed(1)}</span>
         </div>
 
         {/* SƠ ĐỒ CÁC DÂY ĐÀN KÈM ICON TICK OK */}
-        <div class="mb-8">
-          <div class="flex justify-between items-center mb-3 px-1">
-            <p class="text-xs font-medium text-slate-500 tracking-wide">
+        <div className="mb-8">
+          <div className="flex justify-between items-center mb-3 px-1">
+            <p className="text-xs font-medium text-slate-500 tracking-wide">
               {mode === "auto" ? "🤖 Tự động bắt dây" : "👉 Chọn dây cần chỉnh"}
             </p>
             {tunedStatus.some(s => s) && (
-              <button onClick={resetTunerStatus} class="text-[10px] text-slate-500 hover:text-rose-400 transition-colors underline uppercase tracking-wider">
+              <button onClick={resetTunerStatus} className="text-[10px] text-slate-500 hover:text-rose-400 transition-colors underline uppercase tracking-wider">
                 Xóa điểm
               </button>
             )}
           </div>
           
-          <div class="flex justify-center gap-2 flex-wrap">
+          <div className="flex justify-center gap-2 flex-wrap">
             {INSTRUMENTS[insType].notes.map((note, index) => {
               const isNoteTuned = tunedStatus[index];
               const isNoteActive = activeNoteIdx === index;
@@ -358,7 +358,7 @@ export default function AdvancedTuner() {
                     setActiveNoteIdx(index);
                     setNoteName(note.display);
                   }}
-                  class={`w-10 h-10 rounded-full flex flex-col items-center justify-center font-bold text-xs border relative transition-all duration-300 ${
+                  className={`w-10 h-10 rounded-full flex flex-col items-center justify-center font-bold text-xs border relative transition-all duration-300 ${
                     isNoteTuned
                       ? "bg-emerald-500/20 text-emerald-400 border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
                       : isNoteActive
@@ -367,11 +367,11 @@ export default function AdvancedTuner() {
                   }`}
                 >
                   <span>{note.display}</span>
-                  <span class="text-[8px] opacity-40 font-normal">{index + 1}</span>
+                  <span className="text-[8px] opacity-40 font-normal">{index + 1}</span>
 
                   {/* Icon dấu Tick OK nhỏ xinh ở góc trên nút bấm */}
                   {isNoteTuned && (
-                    <span class="absolute -top-1 -right-1 w-4 h-4 bg-emerald-500 text-slate-950 rounded-full text-[9px] flex items-center justify-center font-black shadow-md border border-slate-900 animate-scale-up">
+                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-500 text-slate-950 rounded-full text-[9px] flex items-center justify-center font-black shadow-md border border-slate-900 animate-scale-up">
                       ✓
                     </span>
                   )}
@@ -385,12 +385,12 @@ export default function AdvancedTuner() {
         {!isListening ? (
           <button
             onClick={startTuner}
-            class="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl transition-all duration-300 shadow-xl shadow-emerald-500/10"
+            className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl transition-all duration-300 shadow-xl shadow-emerald-500/10"
           >
             KÍCH HOẠT MICROPHONE
           </button>
         ) : (
-          <div class="w-full py-3 text-xs tracking-widest text-emerald-400 font-bold bg-emerald-950/20 border border-emerald-800/30 rounded-xl animate-pulse">
+          <div className="w-full py-3 text-xs tracking-widest text-emerald-400 font-bold bg-emerald-950/20 border border-emerald-800/30 rounded-xl animate-pulse">
             🎤 ĐANG NGHE TẦN SỐ...
           </div>
         )}
