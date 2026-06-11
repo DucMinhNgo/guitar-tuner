@@ -44,7 +44,9 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
     rms += val * val;
   }
   rms = Math.sqrt(rms / SIZE);
-  if (rms < 0.01) return -1;
+
+  // --- TẦNG 2: CỔNG NHIỄU ÂM LƯỢNG (Tăng từ 0.01 lên 0.028 để loại tạp âm nền) ---
+  if (rms < 0.028) return -1; 
 
   let r1 = 0, r2 = SIZE - 1, thres = 0.2;
   for (let i = 0; i < SIZE / 2; i++) {
@@ -95,7 +97,11 @@ export default function AdvancedTuner() {
   const bufferRef = useRef<Float32Array | null>(null);
   const animationRef = useRef<number | null>(null);
   const smoothCentsRef = useRef<number>(0);
+  
+  // Bộ nhớ đệm xử lý ổn định tần số và bộ đếm xác thực khung hình
   const pitchHistoryRef = useRef<number[]>([]);
+  const lastValidPitchRef = useRef<number>(0);
+  const consecutiveMatchCountRef = useRef<number>(0);
 
   const insTypeRef = useRef(insType);
   const modeRef = useRef(mode);
@@ -120,6 +126,7 @@ export default function AdvancedTuner() {
     setFrequency(0);
     setCents(0);
     pitchHistoryRef.current = [];
+    consecutiveMatchCountRef.current = 0;
   };
 
   const playSuccessSound = () => {
@@ -146,7 +153,25 @@ export default function AdvancedTuner() {
       analyser.fftSize = 2048;
       
       const source = audioCtx.createMediaStreamSource(stream);
-      source.connect(analyser);
+
+      // =========================================================
+      // TẦNG 1: THIẾT LẬP BỘ LỌC TẦN SỐ VẬT LÝ (AUDIO FILTERS)
+      // =========================================================
+      // Bộ lọc cắt bỏ các dải tần siêu trầm âm u dưới 65Hz
+      const highpassFilter = audioCtx.createBiquadFilter();
+      highpassFilter.type = "highpass";
+      highpassFilter.frequency.setValueAtTime(65, audioCtx.currentTime);
+
+      // Bộ lọc cắt bỏ dải tần cao của tiếng rít quạt, tiếng người nói trên 480Hz
+      const lowpassFilter = audioCtx.createBiquadFilter();
+      lowpassFilter.type = "lowpass";
+      lowpassFilter.frequency.setValueAtTime(480, audioCtx.currentTime);
+
+      // Chuỗi kết nối phần cứng mạng âm thanh
+      source.connect(highpassFilter);
+      highpassFilter.connect(lowpassFilter);
+      lowpassFilter.connect(analyser);
+      // =========================================================
 
       audioCtxRef.current = audioCtx;
       analyserRef.current = analyser;
@@ -209,33 +234,47 @@ export default function AdvancedTuner() {
 
       let currentCents = 0;
 
-      if (rawPitch !== -1 && rawPitch > 50 && rawPitch < 500) {
-        const history = pitchHistoryRef.current;
-        history.push(rawPitch);
-        if (history.length > 5) history.shift();
+      if (rawPitch !== -1 && rawPitch > 65 && rawPitch < 480) {
         
-        const stablePitch = history.reduce((a, b) => a + b, 0) / history.length;
-        setFrequency(stablePitch);
-        const result = processPitch(stablePitch);
-        
-        setNoteName(result.name);
-        currentCents = result.cents;
-        
-        if (modeRef.current === "auto") {
-          setActiveNoteIdx(result.index);
+        // --- TẦNG 3: BỘ ĐẾM XÁC THỰC KHUNG HÌNH (Chống tiếng động lách cách đột ngột) ---
+        // So sánh tần số vừa nhận với tần số của khung hình ngay trước đó
+        if (Math.abs(rawPitch - lastValidPitchRef.current) < 3) {
+          consecutiveMatchCountRef.current += 1;
+        } else {
+          consecutiveMatchCountRef.current = 0; // Reset nếu có biến động đột ngột
         }
+        
+        lastValidPitchRef.current = rawPitch;
 
-        if (Math.abs(result.cents) < 3) {
-          if (!tunedStatusRef.current[result.index]) {
-            playSuccessSound();
-            setTunedStatus((prev) => {
-              const updated = [...prev];
-              updated[result.index] = true;
-              if (updated.every((status) => status === true)) {
-                setShowSuccess(true);
-              }
-              return updated;
-            });
+        // Chỉ chấp nhận và xử lý nếu tần số giữ vững trong ít nhất 3 khung hình liên tiếp
+        if (consecutiveMatchCountRef.current >= 3) {
+          const history = pitchHistoryRef.current;
+          history.push(rawPitch);
+          if (history.length > 5) history.shift();
+          
+          const stablePitch = history.reduce((a, b) => a + b, 0) / history.length;
+          setFrequency(stablePitch);
+          
+          const result = processPitch(stablePitch);
+          setNoteName(result.name);
+          currentCents = result.cents;
+          
+          if (modeRef.current === "auto") {
+            setActiveNoteIdx(result.index);
+          }
+
+          if (Math.abs(result.cents) < 3) {
+            if (!tunedStatusRef.current[result.index]) {
+              playSuccessSound();
+              setTunedStatus((prev) => {
+                const updated = [...prev];
+                updated[result.index] = true;
+                if (updated.every((status) => status === true)) {
+                  setShowSuccess(true);
+                }
+                return updated;
+              });
+            }
           }
         }
       }
@@ -393,56 +432,43 @@ export default function AdvancedTuner() {
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* SƠ ĐỒ CẦN ĐÀN ĐỘNG VÀ DÂY SÁNG PHÁT SÁNG (VISUAL FRETBOARD) */}
-        {/* ========================================================= */}
+        {/* SƠ ĐỒ CẦN ĐÀN ĐỘNG VÀ DÂY PHÁT SÁNG */}
         <div className="w-full h-24 bg-gradient-to-r from-slate-950 to-slate-900 rounded-2xl border border-slate-800/80 my-4 relative flex items-center justify-around px-4 overflow-hidden shadow-inner">
-          {/* Các vạch phím đàn kim loại nằm ngang (Frets) */}
           <div className="absolute left-1/4 top-0 bottom-0 w-[1px] bg-slate-800/60"></div>
           <div className="absolute left-2/4 top-0 bottom-0 w-[1px] bg-slate-800/60"></div>
           <div className="absolute left-3/4 top-0 bottom-0 w-[1px] bg-slate-800/60"></div>
 
-          {/* Vẽ các sợi dây dọc dựa theo nhạc cụ hiện tại */}
           {INSTRUMENTS[insType].notes.map((note, index) => {
             const isNoteActive = activeNoteIdx === index && noteName !== "--";
             const isNoteTuned = tunedStatus[index];
-
-            // Mô phỏng độ dày vật lý của dây: Chỉ số index nhỏ (dây trầm) sẽ dày hơn
             const totalNotes = INSTRUMENTS[insType].notes.length;
             const thickness = Math.max(1, totalNotes - index);
 
-            // Xử lý hiệu ứng phát sáng Neon khi gảy trúng dây
             let stringColor = "bg-slate-700";
             if (isNoteActive) {
               stringColor = isNoteTuned
                 ? "bg-emerald-400 shadow-[0_0_15px_#10b981] scale-x-150"
                 : "bg-amber-400 shadow-[0_0_15px_#f59e0b] scale-x-150 animate-pulse";
             } else if (isNoteTuned) {
-              stringColor = "bg-emerald-600/40"; // Giữ màu xanh mờ nếu dây đó đã chỉnh xong
+              stringColor = "bg-emerald-600/40";
             }
 
             return (
               <div key={index} className="h-full flex flex-col items-center justify-between relative w-6">
-                {/* Tên nốt nhạc ở đầu dây */}
                 <span className={`text-[9px] font-bold ${isNoteActive ? "text-white" : "text-slate-600"}`}>
                   {note.display}
                 </span>
-
-                {/* Thân sợi dây đàn dọc */}
                 <div
                   className={`h-[65%] rounded-full transition-all duration-200 ${stringColor}`}
                   style={{ width: `${thickness}px` }}
                 />
-
-                {/* Số thứ tự dây ở chân đàn */}
                 <span className={`text-[8px] ${isNoteActive ? "text-slate-300 font-bold" : "text-slate-600"}`}>
-                  {index + 1}
+                  index + 1
                 </span>
               </div>
             );
           })}
         </div>
-        {/* ========================================================= */}
 
         <div className="text-[10px] font-mono text-slate-500 mb-4 bg-slate-950/30 py-1 rounded-lg border border-slate-800/40 inline-block px-3">
           Hz: <span className="text-emerald-500 font-bold">{frequency.toFixed(1)}</span>
