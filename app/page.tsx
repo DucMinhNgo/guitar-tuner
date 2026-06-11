@@ -94,7 +94,7 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   let rms = 0;
   for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
   rms = Math.sqrt(rms / SIZE);
-  if (rms < 0.028) return -1; // Tầng lọc 2: Dynamic Noise Gate
+  if (rms < 0.028) return -1;
 
   let r1 = 0, r2 = SIZE - 1, thres = 0.2;
   for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
@@ -172,7 +172,6 @@ export default function UltimatePremiumTuner() {
       const analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
       const source = ctx.createMediaStreamSource(stream);
 
-      // Tầng lọc 1: Cắt tần số nhiễu ngoại biên bằng phần cứng thông dải
       const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 65;
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 450;
 
@@ -194,7 +193,6 @@ export default function UltimatePremiumTuner() {
 
       let curCents = 0;
       if (rawPitch !== -1 && rawPitch > 65 && rawPitch < 450) {
-        // Tầng lọc 3: Xác thực liên tục chống xung động lách cách đột ngột
         if (Math.abs(rawPitch - lastValidPitchRef.current) < 3) consecutiveMatchRef.current++;
         else consecutiveMatchRef.current = 0;
         lastValidPitchRef.current = rawPitch;
@@ -252,9 +250,9 @@ export default function UltimatePremiumTuner() {
     return () => cancelAnimationFrame(animationRef.current!);
   }, [isListening, lang]);
 
-  const guidance = noteName === "--" ? { t: t.guidancePluck, s: "text-slate-400 dark:text-slate-500" } :
-                   Math.abs(cents) < 3 ? { t: t.guidancePerfect, s: "text-emerald-500 font-bold" } :
-                   cents > 3 ? { t: t.guidanceSharp, s: "text-rose-500" } : { t: t.guidanceFlat, s: "text-amber-500" };
+  const guidance = noteName === "--" ? { t: t.guidancePluck, s: theme === "light" ? "text-slate-500" : "text-slate-400" } :
+                   Math.abs(cents) < 3 ? { t: t.guidancePerfect, s: "text-emerald-600 dark:text-emerald-400 font-extrabold" } :
+                   cents > 3 ? { t: t.guidanceSharp, s: "text-rose-600 dark:text-rose-400 font-bold" } : { t: t.guidanceFlat, s: "text-amber-600 dark:text-amber-400 font-bold" };
 
   const currentTargetNote = INSTRUMENTS[insType].notes[activeNoteIdx];
 
@@ -263,19 +261,19 @@ export default function UltimatePremiumTuner() {
       theme === "light" ? "bg-[#FAF8F5] text-slate-800" : "bg-slate-950 text-slate-100"
     }`}>
       
-      {/* THANH ĐIỀU KHIỂN HỆ THỐNG: NGÔN NGỮ VÀ GIAO DIỆN */}
+      {/* THANH ĐIỀU KHIỂN HỆ THỐNG */}
       <div className="w-full max-w-xl flex justify-between items-center mt-6 px-2">
         <button 
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           className={`p-2.5 rounded-xl border text-xs font-bold shadow-sm transition-all ${
-            theme === "light" ? "bg-white border-neutral-200 text-slate-700 hover:bg-slate-50" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
+            theme === "light" ? "bg-white border-neutral-300 text-slate-700 hover:bg-slate-50" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
           }`}
         >
           {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
         </button>
 
         <div className={`flex p-1 rounded-xl border text-xs font-bold shadow-sm ${
-          theme === "light" ? "bg-white border-neutral-200" : "bg-slate-900 border-slate-800"
+          theme === "light" ? "bg-white border-neutral-300" : "bg-slate-900 border-slate-800"
         }`}>
           <button onClick={() => setLang("en")} className={`px-4 py-1.5 rounded-lg transition-all ${lang === "en" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>English</button>
           <button onClick={() => setLang("vi")} className={`px-4 py-1.5 rounded-lg transition-all ${lang === "vi" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>Tiếng Việt</button>
@@ -284,22 +282,24 @@ export default function UltimatePremiumTuner() {
 
       {/* KHỐI HỘP TUNER TRUNG TÂM */}
       <div className={`border rounded-[2.5rem] w-full max-w-xl p-8 shadow-2xl mt-6 relative overflow-hidden transition-all duration-300 ${
-        theme === "light" ? "bg-white border-neutral-200/80 shadow-slate-200/50" : "bg-slate-900 border-slate-800 shadow-black/40"
+        theme === "light" ? "bg-white border-neutral-200/90 shadow-slate-200/60" : "bg-slate-900 border-slate-800 shadow-black/40"
       }`}>
         
         {/* Modal chúc mừng */}
         {showSuccess && (
-          <div className={`absolute inset-0 z-50 flex flex-col items-center justify-center p-6 animate-in fade-in zoom-in duration-300 ${
+          <div className={`absolute inset-0 z-50 flex flex-col items-center justify-center p-6 ${
             theme === "light" ? "bg-white/95" : "bg-slate-900/95"
           }`}>
-            <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center text-4xl mb-4 shadow-xl shadow-emerald-200 dark:shadow-none animate-bounce">🎉</div>
-            <h2 className="text-3xl font-black text-slate-900 dark:text-white">{t.successTitle}</h2>
-            <p className="text-slate-500 dark:text-slate-400 mt-2">{t.successDesc}</p>
-            <button onClick={resetTuner} className="mt-8 px-10 py-4 bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold rounded-2xl hover:opacity-90 transition-transform active:scale-95">{t.resetBtn}</button>
+            <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center text-4xl mb-4 shadow-xl shadow-emerald-200 dark:shadow-none">🎉</div>
+            <h2 className={`text-3xl font-black ${theme === "light" ? "text-slate-900" : "text-white"}`}>{t.successTitle}</h2>
+            <p className={theme === "light" ? "text-slate-600" : "text-slate-400"}>{t.successDesc}</p>
+            <button onClick={resetTuner} className={`mt-8 px-10 py-4 font-bold rounded-2xl transition-transform active:scale-95 ${
+              theme === "light" ? "bg-slate-900 text-white hover:bg-black" : "bg-white text-slate-900 hover:bg-slate-100"
+            }`}>{t.resetBtn}</button>
           </div>
         )}
 
-        {/* Header chuyển nhạc cụ */}
+        {/* Chuyển loại nhạc cụ */}
         <header className="flex justify-between items-center mb-8">
           <div className={`flex p-1 rounded-2xl border ${theme === "light" ? "bg-slate-100 border-slate-200" : "bg-slate-950 border-slate-800"}`}>
             {["guitar", "ukulele"].map((k) => (
@@ -326,18 +326,32 @@ export default function UltimatePremiumTuner() {
           ))}
         </div>
 
-        {/* Màn hình hiển thị chính */}
-        <div className={`rounded-3xl border p-8 text-center mb-6 ${
-          theme === "light" ? "bg-slate-50 border-slate-100" : "bg-slate-950 border-slate-900"
+        {/* ========================================================= */}
+        {/* SỬA LỖI MỜ CARD: KHỐI MÀN HÌNH ĐÃ ĐƯỢC TĂNG ĐẬM CONTRAST */}
+        {/* ========================================================= */}
+        <div className={`rounded-3xl border p-8 text-center mb-6 transition-colors duration-200 ${
+          theme === "light" ? "bg-slate-100/80 border-slate-200" : "bg-slate-950 border-slate-900"
         }`}>
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">{t.currentTarget}</p>
-          <div className="text-8xl font-black tracking-tighter text-slate-900 dark:text-white leading-none">{noteName}</div>
-          <p className="text-xs font-bold text-slate-400 mt-4">{t.targetFreq}: <span className="text-slate-600 dark:text-slate-300 font-mono">{(currentTargetNote.baseFreq * Math.pow(2, semitoneOffset/12)).toFixed(2)}Hz</span></p>
+          <p className={`text-[11px] font-black uppercase tracking-[0.2em] mb-2 ${
+            theme === "light" ? "text-slate-600" : "text-slate-400"
+          }`}>{t.currentTarget}</p>
+          
+          {/* Ép cứng màu nốt nhạc sâu đậm text-slate-950 ở Light Mode */}
+          <div className={`text-8xl font-black tracking-tighter leading-none transition-colors duration-200 ${
+            theme === "light" ? "text-slate-950" : "text-white"
+          }`}>{noteName}</div>
+          
+          <p className={`text-xs font-bold mt-4 ${theme === "light" ? "text-slate-500" : "text-slate-400"}`}>
+            {t.targetFreq}: <span className={`font-mono font-bold ${theme === "light" ? "text-slate-800" : "text-slate-200"}`}>
+              {(currentTargetNote.baseFreq * Math.pow(2, semitoneOffset/12)).toFixed(2)}Hz
+            </span>
+          </p>
         </div>
+        {/* ========================================================= */}
 
-        {/* Thanh Meter đồ thị màu nằm ngang chuẩn như ảnh mẫu */}
+        {/* Thanh Meter đồ thị màu nằm ngang */}
         <div className={`relative w-full h-20 rounded-2xl overflow-hidden mb-6 border shadow-inner group ${
-          theme === "light" ? "border-slate-200/50" : "border-slate-800"
+          theme === "light" ? "border-slate-200/80" : "border-slate-800"
         }`}>
           <div className="absolute inset-0 bg-gradient-to-r from-orange-400 via-yellow-300 to-emerald-400 opacity-80"></div>
           <div className="absolute left-1/2 top-0 bottom-0 w-[2px] bg-white z-10 shadow-lg"></div>
@@ -349,7 +363,11 @@ export default function UltimatePremiumTuner() {
         {/* Hướng dẫn thời gian thực */}
         <div className="text-center mb-8 h-12 flex flex-col justify-center">
           <h2 className={`text-2xl font-black tracking-tight leading-none ${guidance.s}`}>{guidance.t}</h2>
-          {frequency > 0 && <p className="text-[10px] font-mono text-slate-400 mt-2 uppercase font-bold tracking-widest">{t.detected}: {frequency.toFixed(2)} Hz</p>}
+          {frequency > 0 && (
+            <p className={`text-[10px] font-mono mt-2 uppercase font-bold tracking-widest ${
+              theme === "light" ? "text-slate-500" : "text-slate-400"
+            }`}>{t.detected}: {frequency.toFixed(2)} Hz</p>
+          )}
         </div>
 
         {/* Cần Đàn Neon Động */}
@@ -367,6 +385,7 @@ export default function UltimatePremiumTuner() {
                <div key={i} className="h-full flex flex-col items-center justify-between py-2 w-8">
                  <span className={`text-[9px] font-black ${active ? "text-white" : "text-slate-700"}`}>{n.display}</span>
                  <div className={`h-[60%] rounded-full transition-all duration-300 ${active ? (tuned ? "bg-emerald-400 shadow-[0_0_15px_#10b981] scale-x-150" : "bg-amber-400 shadow-[0_0_15px_#f59e0b] scale-x-150 animate-pulse") : (tuned ? "bg-emerald-900/40" : "bg-slate-800")}`} style={{ width: thickness + "px" }} />
+                 {/* ĐÃ SỬA: Đưa về dạng biến số động {i + 1} thay vì text tĩnh */}
                  <span className={`text-[8px] font-bold ${active ? "text-slate-400" : "text-slate-800"}`}>{i + 1}</span>
                </div>
              );
@@ -378,10 +397,10 @@ export default function UltimatePremiumTuner() {
           {INSTRUMENTS[insType].notes.map((n, i) => (
             <button key={i} onClick={()=>{setMode("manual"); setActiveNoteIdx(i); setNoteName(n.display);}} className={`py-4 rounded-2xl border-2 transition-all relative ${
               tunedStatus[i] 
-                ? "bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/20 dark:border-emerald-800 dark:text-emerald-400" 
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/20 dark:border-emerald-800 dark:text-emerald-400" 
                 : activeNoteIdx === i 
                   ? "bg-white border-slate-900 text-slate-900 dark:bg-slate-800 dark:border-slate-100 dark:text-white shadow-xl -translate-y-1 font-black" 
-                  : "bg-white border-slate-100 text-slate-400 hover:border-slate-200 dark:bg-slate-950 dark:border-slate-900 dark:text-slate-500"
+                  : "bg-white border-slate-100 text-slate-500 hover:border-slate-200 dark:bg-slate-950 dark:border-slate-900 dark:text-slate-500"
             }`}>
               <div className="text-xs font-black">{n.display}</div>
               {tunedStatus[i] && <div className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-emerald-500 text-white rounded-full text-[10px] flex items-center justify-center border-2 border-white shadow-lg">✓</div>}
@@ -394,7 +413,7 @@ export default function UltimatePremiumTuner() {
           onClick={isListening ? () => setIsListening(false) : startTuning} 
           className={`w-full py-5 rounded-3xl font-black text-sm tracking-widest transition-all active:scale-[0.98] shadow-xl ${
             isListening 
-              ? "bg-white border-2 border-slate-100 text-slate-400 dark:bg-slate-950 dark:border-slate-900 dark:text-slate-600" 
+              ? "bg-white border-2 border-slate-200 text-slate-400 dark:bg-slate-950 dark:border-slate-900 dark:text-slate-600" 
               : "bg-slate-900 text-white hover:bg-black dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 shadow-slate-200 dark:shadow-none"
           }`}
         >
@@ -405,11 +424,11 @@ export default function UltimatePremiumTuner() {
       {/* KHU VỰC BANNER QUẢNG CÁO CỐ ĐỊNH AN TOÀN */}
       <AdBanner />
 
-      {/* KHỐI BÀI VIẾT NỘI DUNG TỐI ƯU SEO GOOGLE BOT */}
+      {/* KHỐI NỘI DUNG NGỮ NGHĨA DÀNH CHO SEO GOOGLE BOT */}
       <article className={`w-full max-w-2xl mt-10 p-8 border-t text-[11px] leading-relaxed text-center ${
-        theme === "light" ? "border-slate-200 text-slate-400" : "border-slate-800 text-slate-500"
+        theme === "light" ? "border-slate-200 text-slate-500" : "border-slate-800 text-slate-500"
       }`}>
-        <h2 className={`font-black text-xs mb-4 uppercase tracking-[0.2em] ${theme === "light" ? "text-slate-600" : "text-slate-400"}`}>
+        <h2 className={`font-black text-xs mb-4 uppercase tracking-[0.2em] ${theme === "light" ? "text-slate-700" : "text-slate-400"}`}>
           {t.seoHead}
         </h2>
         <p className="mb-4">{t.seoP1}</p>
