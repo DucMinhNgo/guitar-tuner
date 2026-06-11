@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import AdBanner from "@/components/AdBanner";
 
 // =========================================================
-// DICTIONARY: BỘ TỪ ĐIỂN ĐA NGÔN NGỮ (VI / EN) VÀ SEO MAP
+// BỘ TỪ ĐIỂN ĐA NGÔN NGỮ (VIỆT / ANH) - TỐI ƯU TỪ KHÓA SEO
 // =========================================================
 const TRANSLATIONS = {
   vi: {
@@ -17,7 +17,7 @@ const TRANSLATIONS = {
     flat: "Trầm",
     sharp: "Cao",
     detected: "Nhận diện",
-    startBtn: "BẮT ĐẦU CHỈNH DÂY (MIỄN PHÍ)",
+    startBtn: "START TUNING FREE (MIỄN PHÍ)",
     listeningState: "🎤 Đang tự động nhận diện dây...",
     stopBtn: "Dừng",
     successTitle: "Hoàn Thành Hoàn Hảo!",
@@ -94,7 +94,7 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   let rms = 0;
   for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
   rms = Math.sqrt(rms / SIZE);
-  if (rms < 0.028) return -1; 
+  if (rms < 0.028) return -1; // Tầng lọc 2: Dynamic Noise Gate
 
   let r1 = 0, r2 = SIZE - 1, thres = 0.2;
   for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
@@ -110,7 +110,7 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   return sampleRate / maxpos;
 }
 
-export default function UltimateTunerApp() {
+export default function UltimatePremiumTuner() {
   const [lang, setLang] = useState<"vi" | "en">("vi");
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
@@ -172,6 +172,7 @@ export default function UltimateTunerApp() {
       const analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
       const source = ctx.createMediaStreamSource(stream);
 
+      // Tầng lọc 1: Cắt tần số nhiễu ngoại biên bằng phần cứng thông dải
       const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 65;
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 450;
 
@@ -193,6 +194,7 @@ export default function UltimateTunerApp() {
 
       let curCents = 0;
       if (rawPitch !== -1 && rawPitch > 65 && rawPitch < 450) {
+        // Tầng lọc 3: Xác thực liên tục chống xung động lách cách đột ngột
         if (Math.abs(rawPitch - lastValidPitchRef.current) < 3) consecutiveMatchRef.current++;
         else consecutiveMatchRef.current = 0;
         lastValidPitchRef.current = rawPitch;
@@ -261,9 +263,8 @@ export default function UltimateTunerApp() {
       theme === "light" ? "bg-[#FAF8F5] text-slate-800" : "bg-slate-950 text-slate-100"
     }`}>
       
-      {/* KHỐI TIÊU ĐỀ CHÍNH VÀ NÚT TÙY CHỌN HỆ THỐNG */}
+      {/* THANH ĐIỀU KHIỂN HỆ THỐNG: NGÔN NGỮ VÀ GIAO DIỆN */}
       <div className="w-full max-w-xl flex justify-between items-center mt-6 px-2">
-        {/* Nút bật tắt Dark/Light Mode */}
         <button 
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           className={`p-2.5 rounded-xl border text-xs font-bold shadow-sm transition-all ${
@@ -273,21 +274,20 @@ export default function UltimateTunerApp() {
           {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
         </button>
 
-        {/* Cụm nút chuyển ngôn ngữ giống hệt ảnh mẫu */}
         <div className={`flex p-1 rounded-xl border text-xs font-bold shadow-sm ${
           theme === "light" ? "bg-white border-neutral-200" : "bg-slate-900 border-slate-800"
         }`}>
-          <button onClick={() => setLang("en")} className={`px-3 py-1.5 rounded-lg transition-all ${lang === "en" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>English</button>
-          <button onClick={() => setLang("vi")} className={`px-3 py-1.5 rounded-lg transition-all ${lang === "vi" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>中文/Tiếng Việt</button>
+          <button onClick={() => setLang("en")} className={`px-4 py-1.5 rounded-lg transition-all ${lang === "en" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>English</button>
+          <button onClick={() => setLang("vi")} className={`px-4 py-1.5 rounded-lg transition-all ${lang === "vi" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>Tiếng Việt</button>
         </div>
       </div>
 
-      {/* BOX MÁY CHỈNH DÂY CHÍNH */}
+      {/* KHỐI HỘP TUNER TRUNG TÂM */}
       <div className={`border rounded-[2.5rem] w-full max-w-xl p-8 shadow-2xl mt-6 relative overflow-hidden transition-all duration-300 ${
         theme === "light" ? "bg-white border-neutral-200/80 shadow-slate-200/50" : "bg-slate-900 border-slate-800 shadow-black/40"
       }`}>
         
-        {/* Modal Thành Công */}
+        {/* Modal chúc mừng */}
         {showSuccess && (
           <div className={`absolute inset-0 z-50 flex flex-col items-center justify-center p-6 animate-in fade-in zoom-in duration-300 ${
             theme === "light" ? "bg-white/95" : "bg-slate-900/95"
@@ -299,14 +299,12 @@ export default function UltimateTunerApp() {
           </div>
         )}
 
-        {/* Chuyển Loại Nhạc Cụ */}
+        {/* Header chuyển nhạc cụ */}
         <header className="flex justify-between items-center mb-8">
           <div className={`flex p-1 rounded-2xl border ${theme === "light" ? "bg-slate-100 border-slate-200" : "bg-slate-950 border-slate-800"}`}>
             {["guitar", "ukulele"].map((k) => (
               <button key={k} onClick={() => setInsType(k as any)} className={`px-6 py-2 rounded-xl text-xs font-black transition-all capitalize ${
-                insType === k 
-                  ? "bg-white text-slate-900 dark:bg-slate-800 dark:text-white shadow-sm" 
-                  : "text-slate-400 hover:text-slate-500"
+                insType === k ? "bg-white text-slate-900 dark:bg-slate-800 dark:text-white shadow-sm" : "text-slate-400"
               }`}>{k}</button>
             ))}
           </div>
@@ -315,7 +313,7 @@ export default function UltimateTunerApp() {
           }`}>{mode === "auto" ? t.autoMode : t.manualMode}</div>
         </header>
 
-        {/* Khóa Tone (Standard / Half-Step Down) */}
+        {/* Khóa Tone (Standard / Drop) */}
         <div className={`grid grid-cols-3 gap-2 mb-8 p-1.5 rounded-[1.25rem] border ${
           theme === "light" ? "bg-slate-50 border-slate-100" : "bg-slate-950 border-slate-900"
         }`}>
@@ -323,12 +321,12 @@ export default function UltimateTunerApp() {
             <button key={o.semitones} onClick={() => setSemitoneOffset(o.semitones)} className={`py-2.5 rounded-xl text-[10px] font-bold transition-all ${
               semitoneOffset === o.semitones 
                 ? "bg-white text-slate-900 dark:bg-slate-800 dark:text-white shadow-md border border-slate-200 dark:border-slate-700" 
-                : "text-slate-400 hover:text-slate-500"
+                : "text-slate-400"
             }`}>{o.label}</button>
           ))}
         </div>
 
-        {/* Màn hình hiển thị cao độ trung tâm */}
+        {/* Màn hình hiển thị chính */}
         <div className={`rounded-3xl border p-8 text-center mb-6 ${
           theme === "light" ? "bg-slate-50 border-slate-100" : "bg-slate-950 border-slate-900"
         }`}>
@@ -337,7 +335,7 @@ export default function UltimateTunerApp() {
           <p className="text-xs font-bold text-slate-400 mt-4">{t.targetFreq}: <span className="text-slate-600 dark:text-slate-300 font-mono">{(currentTargetNote.baseFreq * Math.pow(2, semitoneOffset/12)).toFixed(2)}Hz</span></p>
         </div>
 
-        {/* Thanh Meter đồ thị màu nằm ngang */}
+        {/* Thanh Meter đồ thị màu nằm ngang chuẩn như ảnh mẫu */}
         <div className={`relative w-full h-20 rounded-2xl overflow-hidden mb-6 border shadow-inner group ${
           theme === "light" ? "border-slate-200/50" : "border-slate-800"
         }`}>
@@ -348,7 +346,7 @@ export default function UltimateTunerApp() {
           <canvas ref={canvasRef} width={480} height={80} className="absolute inset-0 w-full h-full z-20 pointer-events-none" />
         </div>
 
-        {/* Thông báo điều hướng thời gian thực */}
+        {/* Hướng dẫn thời gian thực */}
         <div className="text-center mb-8 h-12 flex flex-col justify-center">
           <h2 className={`text-2xl font-black tracking-tight leading-none ${guidance.s}`}>{guidance.t}</h2>
           {frequency > 0 && <p className="text-[10px] font-mono text-slate-400 mt-2 uppercase font-bold tracking-widest">{t.detected}: {frequency.toFixed(2)} Hz</p>}
@@ -369,7 +367,7 @@ export default function UltimateTunerApp() {
                <div key={i} className="h-full flex flex-col items-center justify-between py-2 w-8">
                  <span className={`text-[9px] font-black ${active ? "text-white" : "text-slate-700"}`}>{n.display}</span>
                  <div className={`h-[60%] rounded-full transition-all duration-300 ${active ? (tuned ? "bg-emerald-400 shadow-[0_0_15px_#10b981] scale-x-150" : "bg-amber-400 shadow-[0_0_15px_#f59e0b] scale-x-150 animate-pulse") : (tuned ? "bg-emerald-900/40" : "bg-slate-800")}`} style={{ width: thickness + "px" }} />
-                 <span className={`text-[8px] font-bold ${active ? "text-slate-400" : "text-slate-800"}`}>{i+1}</span>
+                 <span className={`text-[8px] font-bold ${active ? "text-slate-400" : "text-slate-800"}`}>{i + 1}</span>
                </div>
              );
            })}
@@ -391,7 +389,7 @@ export default function UltimateTunerApp() {
           ))}
         </div>
 
-        {/* Nút nguồn kích hoạt chính */}
+        {/* Nút kích hoạt chính */}
         <button 
           onClick={isListening ? () => setIsListening(false) : startTuning} 
           className={`w-full py-5 rounded-3xl font-black text-sm tracking-widest transition-all active:scale-[0.98] shadow-xl ${
@@ -404,10 +402,10 @@ export default function UltimateTunerApp() {
         </button>
       </div>
 
-      {/* KHU VỰC QUẢNG CÁO ĐƠN VỊ 468X60 CỐ ĐỊNH */}
+      {/* KHU VỰC BANNER QUẢNG CÁO CỐ ĐỊNH AN TOÀN */}
       <AdBanner />
 
-      {/* KHỐI NỘI DUNG NGỮ NGHĨA DÀNH CHO SEO GOOGLE BOT */}
+      {/* KHỐI BÀI VIẾT NỘI DUNG TỐI ƯU SEO GOOGLE BOT */}
       <article className={`w-full max-w-2xl mt-10 p-8 border-t text-[11px] leading-relaxed text-center ${
         theme === "light" ? "border-slate-200 text-slate-400" : "border-slate-800 text-slate-500"
       }`}>
