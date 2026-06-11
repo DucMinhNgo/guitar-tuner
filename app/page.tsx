@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 
+
 // 1. Định nghĩa cấu hình tần số chuẩn cho từng nhạc cụ
 type NoteConfig = { name: string; display: string; freq: number };
 type InstrumentKey = "guitar" | "ukulele";
