@@ -1,8 +1,62 @@
 "use client";
+
 import { useState, useRef, useEffect } from "react";
 import AdBanner from "@/components/AdBanner";
 
-// --- Cấu hình dữ liệu nốt nhạc ---
+// =========================================================
+// DICTIONARY: BỘ TỪ ĐIỂN ĐA NGÔN NGỮ (VI / EN) VÀ SEO MAP
+// =========================================================
+const TRANSLATIONS = {
+  vi: {
+    title: "Tuner Pro - Máy Chỉnh Dây Đàn Guitar Online Miễn Phí Chuẩn Xác Nhất",
+    description: "Phần mềm lên dây đàn guitar free trực tuyến không cần tải ứng dụng. Công cụ chỉnh dây đàn guitar, ukulele chuẩn xác nhất tích hợp công nghệ chống tạp âm thông minh.",
+    autoMode: "🤖 Tự Động",
+    manualMode: "👉 Thủ Công",
+    currentTarget: "Mục Tiêu Hiện Tại",
+    targetFreq: "Tần Số Mục Tiêu",
+    flat: "Trầm",
+    sharp: "Cao",
+    detected: "Nhận diện",
+    startBtn: "BẮT ĐẦU CHỈNH DÂY (MIỄN PHÍ)",
+    listeningState: "🎤 Đang tự động nhận diện dây...",
+    stopBtn: "Dừng",
+    successTitle: "Hoàn Thành Hoàn Hảo!",
+    successDesc: "Đã lên dây đàn thành công toàn bộ các dây nhạc cụ!",
+    resetBtn: "CHỈNH LẠI TỪ ĐẦU",
+    guidancePluck: "Gảy dây đàn bất kỳ để bắt đầu",
+    guidancePerfect: "Chuẩn xác! ✓ Chuẩn Tone",
+    guidanceSharp: "Quá Căng ↗ (Hãy xả trùng dây)",
+    guidanceFlat: "Quá Chùng ↘ (Hãy vặn căng dây)",
+    seoHead: "Về phần mềm máy chỉnh dây đàn Guitar Online miễn phí chuẩn xác nhất",
+    seoP1: "Chào mừng bạn đến với Tuner Pro - nền tảng hỗ trợ máy chỉnh dây đàn guitar online miễn phí chất lượng cao trực tiếp trên trình duyệt máy tính và điện thoại mà không cần cài đặt ứng dụng. Hệ thống sử dụng công nghệ xử lý tín hiệu cốt lõi giúp lên dây đàn guitar free với độ nhạy tối ưu tuyệt đối.",
+    seoP2: "Được tối ưu thuật toán xử lý âm thanh thông minh, công cụ này tự động nhận diện các tần số bao gồm cả các nhạc cụ phổ biến như bộ lên dây đàn ukulele trực tuyến miễn phí, chế độ dịch cung linh hoạt Half-Step Down dành cho người mới bắt đầu lẫn nghệ sĩ chuyên nghiệp."
+  },
+  en: {
+    title: "Tuner Pro - Free Online Guitar Tuner | Accurate Audio Tool",
+    description: "Free online guitar tuner app. Tune your acoustic guitar, electric guitar, and ukulele instantly in your browser with smart background noise cancellation.",
+    autoMode: "🤖 Auto",
+    manualMode: "👉 Manual",
+    currentTarget: "Current Target",
+    targetFreq: "Target Frequency",
+    flat: "Flat",
+    sharp: "Sharp",
+    detected: "Detected",
+    startBtn: "START TUNING FREE",
+    listeningState: "🎤 Detecting string frequency...",
+    stopBtn: "Stop",
+    successTitle: "Perfectly Tuned!",
+    successDesc: "All strings are perfectly set to the correct pitch!",
+    resetBtn: "RESET TUNER",
+    guidancePluck: "Pluck a string to start",
+    guidancePerfect: "In Tune ✓ Perfect",
+    guidanceSharp: "Too Sharp ↗ (Loosen the string)",
+    guidanceFlat: "Too Flat ↘ (Tighten the string)",
+    seoHead: "About The Best Free Accurate Online Guitar Tuner",
+    seoP1: "Welcome to Tuner Pro - the ultimate free online guitar tuner designed to work seamlessly across all computers and smartphones without downloading any app. Our core audio processing tech delivers free guitar tuning capabilities with professional precision.",
+    seoP2: "Featuring advanced micro-pitch detection, this web tool instantly recognizes base frequencies for standard setups as well as free online ukulele tuning presets, and custom configurations like Half-Step Down for casual and professional musicians."
+  }
+};
+
 type NoteConfig = { name: string; display: string; baseFreq: number };
 type InstrumentKey = "guitar" | "ukulele";
 
@@ -35,13 +89,12 @@ const OFFSET_OPTIONS = [
   { label: "Full-Step Down", semitones: -2 }
 ];
 
-// --- Thuật toán Autocorrelation dò cao độ ---
 function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   let SIZE = buffer.length;
   let rms = 0;
   for (let i = 0; i < SIZE; i++) rms += buffer[i] * buffer[i];
   rms = Math.sqrt(rms / SIZE);
-  if (rms < 0.028) return -1; // Noise gate lọc tạp âm
+  if (rms < 0.028) return -1; 
 
   let r1 = 0, r2 = SIZE - 1, thres = 0.2;
   for (let i = 0; i < SIZE / 2; i++) if (Math.abs(buffer[i]) < thres) { r1 = i; break; }
@@ -57,7 +110,10 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   return sampleRate / maxpos;
 }
 
-export default function PremiumTunerApp() {
+export default function UltimateTunerApp() {
+  const [lang, setLang] = useState<"vi" | "en">("vi");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
   const [insType, setInsType] = useState<InstrumentKey>("guitar");
   const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [activeNoteIdx, setActiveNoteIdx] = useState(0);
@@ -79,11 +135,18 @@ export default function PremiumTunerApp() {
   const lastValidPitchRef = useRef(0);
   const consecutiveMatchRef = useRef(0);
 
-  // Sync refs to avoid stale closures in requestAnimationFrame
+  const t = TRANSLATIONS[lang];
+
   const refs = useRef({ insType, mode, activeNoteIdx, tunedStatus, showSuccess, semitoneOffset });
   useEffect(() => { refs.current = { insType, mode, activeNoteIdx, tunedStatus, showSuccess, semitoneOffset }; }, [insType, mode, activeNoteIdx, tunedStatus, showSuccess, semitoneOffset]);
 
   useEffect(() => { resetTuner(); }, [insType, semitoneOffset]);
+
+  useEffect(() => {
+    document.title = t.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute("content", t.description);
+  }, [lang, t.title, t.description]);
 
   const resetTuner = () => {
     setTunedStatus(new Array(INSTRUMENTS[refs.current.insType].notes.length).fill(false));
@@ -109,7 +172,6 @@ export default function PremiumTunerApp() {
       const analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
       const source = ctx.createMediaStreamSource(stream);
 
-      // Bộ lọc dải tần (Band-pass)
       const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 65;
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 450;
 
@@ -118,7 +180,7 @@ export default function PremiumTunerApp() {
       bufferRef.current = new Float32Array(analyser.fftSize);
       setIsListening(true);
       fetch("/api/notify", { method: "POST" }).catch(() => {});
-    } catch (e) { alert("Vui lòng cấp quyền Microphone!"); }
+    } catch (e) { alert(lang === "vi" ? "Vui lòng cấp quyền Microphone!" : "Please grant Microphone permission!"); }
   };
 
   useEffect(() => {
@@ -141,7 +203,6 @@ export default function PremiumTunerApp() {
           const stablePitch = pitchHistoryRef.current.reduce((a,b)=>a+b,0) / pitchHistoryRef.current.length;
           setFrequency(stablePitch);
 
-          // Logic xử lý so sánh nốt
           const notes = INSTRUMENTS[refs.current.insType].notes;
           const getShifted = (f: number) => f * Math.pow(2, refs.current.semitoneOffset/12);
           
@@ -176,7 +237,6 @@ export default function PremiumTunerApp() {
       smoothCentsRef.current += (curCents - smoothCentsRef.current) * 0.15;
       setCents(Math.round(smoothCentsRef.current));
       
-      // Vẽ kim đo
       const cv = canvasRef.current; if (cv) {
         const c = cv.getContext("2d")!; c.clearRect(0,0,cv.width,cv.height);
         const x = (cv.width/2) + (smoothCentsRef.current * (cv.width/2) / 50);
@@ -188,67 +248,116 @@ export default function PremiumTunerApp() {
     };
     animationRef.current = requestAnimationFrame(update);
     return () => cancelAnimationFrame(animationRef.current!);
-  }, [isListening]);
+  }, [isListening, lang]);
 
-  const guidance = noteName === "--" ? { t: "Pluck a string", s: "text-slate-400" } :
-                   Math.abs(cents) < 3 ? { t: "In Tune ✓", s: "text-emerald-500 font-bold" } :
-                   cents > 3 ? { t: "Too Sharp ↗", s: "text-rose-500" } : { t: "Too Flat ↘", s: "text-amber-500" };
+  const guidance = noteName === "--" ? { t: t.guidancePluck, s: "text-slate-400 dark:text-slate-500" } :
+                   Math.abs(cents) < 3 ? { t: t.guidancePerfect, s: "text-emerald-500 font-bold" } :
+                   cents > 3 ? { t: t.guidanceSharp, s: "text-rose-500" } : { t: t.guidanceFlat, s: "text-amber-500" };
+
+  const currentTargetNote = INSTRUMENTS[insType].notes[activeNoteIdx];
 
   return (
-    <main className="bg-[#FAF8F5] min-h-screen flex flex-col items-center p-4 text-slate-800 font-sans selection:bg-emerald-100">
+    <main className={`min-h-screen flex flex-col items-center p-4 font-sans transition-colors duration-300 ${
+      theme === "light" ? "bg-[#FAF8F5] text-slate-800" : "bg-slate-950 text-slate-100"
+    }`}>
       
-      <div className="bg-white border border-neutral-200 rounded-[2.5rem] w-full max-w-xl p-8 shadow-2xl shadow-slate-200/50 mt-10 relative overflow-hidden">
+      {/* KHỐI TIÊU ĐỀ CHÍNH VÀ NÚT TÙY CHỌN HỆ THỐNG */}
+      <div className="w-full max-w-xl flex justify-between items-center mt-6 px-2">
+        {/* Nút bật tắt Dark/Light Mode */}
+        <button 
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          className={`p-2.5 rounded-xl border text-xs font-bold shadow-sm transition-all ${
+            theme === "light" ? "bg-white border-neutral-200 text-slate-700 hover:bg-slate-50" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
+          }`}
+        >
+          {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
+        </button>
+
+        {/* Cụm nút chuyển ngôn ngữ giống hệt ảnh mẫu */}
+        <div className={`flex p-1 rounded-xl border text-xs font-bold shadow-sm ${
+          theme === "light" ? "bg-white border-neutral-200" : "bg-slate-900 border-slate-800"
+        }`}>
+          <button onClick={() => setLang("en")} className={`px-3 py-1.5 rounded-lg transition-all ${lang === "en" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>English</button>
+          <button onClick={() => setLang("vi")} className={`px-3 py-1.5 rounded-lg transition-all ${lang === "vi" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>中文/Tiếng Việt</button>
+        </div>
+      </div>
+
+      {/* BOX MÁY CHỈNH DÂY CHÍNH */}
+      <div className={`border rounded-[2.5rem] w-full max-w-xl p-8 shadow-2xl mt-6 relative overflow-hidden transition-all duration-300 ${
+        theme === "light" ? "bg-white border-neutral-200/80 shadow-slate-200/50" : "bg-slate-900 border-slate-800 shadow-black/40"
+      }`}>
         
-        {/* Success Modal */}
+        {/* Modal Thành Công */}
         {showSuccess && (
-          <div className="absolute inset-0 bg-white/95 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 animate-in fade-in zoom-in duration-300">
-            <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center text-4xl mb-4 shadow-xl shadow-emerald-200 animate-bounce">🎉</div>
-            <h2 className="text-3xl font-black text-slate-900">Tuyệt vời!</h2>
-            <p className="text-slate-500 mt-2">Toàn bộ dây đã được chỉnh chuẩn xác.</p>
-            <button onClick={resetTuner} className="mt-8 px-10 py-4 bg-slate-900 text-white font-bold rounded-2xl hover:bg-black transition-transform active:scale-95">CHỈNH LẠI</button>
+          <div className={`absolute inset-0 z-50 flex flex-col items-center justify-center p-6 animate-in fade-in zoom-in duration-300 ${
+            theme === "light" ? "bg-white/95" : "bg-slate-900/95"
+          }`}>
+            <div className="w-20 h-20 bg-emerald-500 rounded-full flex items-center justify-center text-4xl mb-4 shadow-xl shadow-emerald-200 dark:shadow-none animate-bounce">🎉</div>
+            <h2 className="text-3xl font-black text-slate-900 dark:text-white">{t.successTitle}</h2>
+            <p className="text-slate-500 dark:text-slate-400 mt-2">{t.successDesc}</p>
+            <button onClick={resetTuner} className="mt-8 px-10 py-4 bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold rounded-2xl hover:opacity-90 transition-transform active:scale-95">{t.resetBtn}</button>
           </div>
         )}
 
+        {/* Chuyển Loại Nhạc Cụ */}
         <header className="flex justify-between items-center mb-8">
-          <div className="flex bg-slate-100 p-1 rounded-2xl border border-slate-200">
+          <div className={`flex p-1 rounded-2xl border ${theme === "light" ? "bg-slate-100 border-slate-200" : "bg-slate-950 border-slate-800"}`}>
             {["guitar", "ukulele"].map((k) => (
-              <button key={k} onClick={() => setInsType(k as any)} className={`px-6 py-2 rounded-xl text-xs font-black transition-all capitalize ${insType === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-400"}`}>{k}</button>
+              <button key={k} onClick={() => setInsType(k as any)} className={`px-6 py-2 rounded-xl text-xs font-black transition-all capitalize ${
+                insType === k 
+                  ? "bg-white text-slate-900 dark:bg-slate-800 dark:text-white shadow-sm" 
+                  : "text-slate-400 hover:text-slate-500"
+              }`}>{k}</button>
             ))}
           </div>
-          <div className="text-[10px] font-black bg-slate-900 text-white px-3 py-2 rounded-full uppercase tracking-tighter">{mode} Mode</div>
+          <div className={`text-[10px] font-black px-3 py-2 rounded-full uppercase tracking-tighter ${
+            theme === "light" ? "bg-slate-900 text-white" : "bg-white text-slate-900"
+          }`}>{mode === "auto" ? t.autoMode : t.manualMode}</div>
         </header>
 
-        {/* Presets */}
-        <div className="grid grid-cols-3 gap-2 mb-8 bg-slate-50 p-1.5 rounded-[1.25rem] border border-slate-100">
+        {/* Khóa Tone (Standard / Half-Step Down) */}
+        <div className={`grid grid-cols-3 gap-2 mb-8 p-1.5 rounded-[1.25rem] border ${
+          theme === "light" ? "bg-slate-50 border-slate-100" : "bg-slate-950 border-slate-900"
+        }`}>
           {OFFSET_OPTIONS.map(o => (
-            <button key={o.semitones} onClick={() => setSemitoneOffset(o.semitones)} className={`py-2.5 rounded-xl text-[10px] font-bold transition-all ${semitoneOffset === o.semitones ? "bg-white text-slate-900 shadow-md border border-slate-200" : "text-slate-400"}`}>{o.label}</button>
+            <button key={o.semitones} onClick={() => setSemitoneOffset(o.semitones)} className={`py-2.5 rounded-xl text-[10px] font-bold transition-all ${
+              semitoneOffset === o.semitones 
+                ? "bg-white text-slate-900 dark:bg-slate-800 dark:text-white shadow-md border border-slate-200 dark:border-slate-700" 
+                : "text-slate-400 hover:text-slate-500"
+            }`}>{o.label}</button>
           ))}
         </div>
 
-        {/* Display */}
-        <div className="bg-slate-50 rounded-3xl border border-slate-100 p-8 text-center mb-6">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Current Target</p>
-          <div className="text-8xl font-black tracking-tighter text-slate-900 leading-none">{noteName}</div>
-          <p className="text-xs font-bold text-slate-400 mt-4">Target: <span className="text-slate-600 font-mono">{(INSTRUMENTS[insType].notes[activeNoteIdx].baseFreq * Math.pow(2, semitoneOffset/12)).toFixed(2)}Hz</span></p>
+        {/* Màn hình hiển thị cao độ trung tâm */}
+        <div className={`rounded-3xl border p-8 text-center mb-6 ${
+          theme === "light" ? "bg-slate-50 border-slate-100" : "bg-slate-950 border-slate-900"
+        }`}>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">{t.currentTarget}</p>
+          <div className="text-8xl font-black tracking-tighter text-slate-900 dark:text-white leading-none">{noteName}</div>
+          <p className="text-xs font-bold text-slate-400 mt-4">{t.targetFreq}: <span className="text-slate-600 dark:text-slate-300 font-mono">{(currentTargetNote.baseFreq * Math.pow(2, semitoneOffset/12)).toFixed(2)}Hz</span></p>
         </div>
 
-        {/* Meter */}
-        <div className="relative w-full h-20 rounded-2xl overflow-hidden mb-6 border border-slate-200/50 shadow-inner group">
+        {/* Thanh Meter đồ thị màu nằm ngang */}
+        <div className={`relative w-full h-20 rounded-2xl overflow-hidden mb-6 border shadow-inner group ${
+          theme === "light" ? "border-slate-200/50" : "border-slate-800"
+        }`}>
           <div className="absolute inset-0 bg-gradient-to-r from-orange-400 via-yellow-300 to-emerald-400 opacity-80"></div>
           <div className="absolute left-1/2 top-0 bottom-0 w-[2px] bg-white z-10 shadow-lg"></div>
-          <div className="absolute left-4 top-2 text-[10px] font-black text-slate-900/40 uppercase">Flat</div>
-          <div className="absolute right-4 top-2 text-[10px] font-black text-slate-900/40 uppercase">Sharp</div>
+          <div className="absolute left-4 top-2 text-[10px] font-black text-slate-900/40 uppercase">{t.flat}</div>
+          <div className="absolute right-4 top-2 text-[10px] font-black text-slate-900/40 uppercase">{t.sharp}</div>
           <canvas ref={canvasRef} width={480} height={80} className="absolute inset-0 w-full h-full z-20 pointer-events-none" />
         </div>
 
-        {/* Guidance */}
+        {/* Thông báo điều hướng thời gian thực */}
         <div className="text-center mb-8 h-12 flex flex-col justify-center">
           <h2 className={`text-2xl font-black tracking-tight leading-none ${guidance.s}`}>{guidance.t}</h2>
-          {frequency > 0 && <p className="text-[10px] font-mono text-slate-400 mt-2 uppercase font-bold tracking-widest">Detected: {frequency.toFixed(2)} Hz</p>}
+          {frequency > 0 && <p className="text-[10px] font-mono text-slate-400 mt-2 uppercase font-bold tracking-widest">{t.detected}: {frequency.toFixed(2)} Hz</p>}
         </div>
 
-        {/* Fretboard strings */}
-        <div className="w-full h-24 bg-slate-950 rounded-2xl mb-8 relative flex items-center justify-around px-6 shadow-2xl border-b-4 border-slate-800">
+        {/* Cần Đàn Neon Động */}
+        <div className={`w-full h-24 rounded-2xl mb-8 relative flex items-center justify-around px-6 shadow-2xl border-b-4 ${
+          theme === "light" ? "bg-slate-950 border-slate-800" : "bg-black border-slate-900"
+        }`}>
            <div className="absolute left-1/4 inset-y-0 w-px bg-white/5"></div>
            <div className="absolute left-2/4 inset-y-0 w-px bg-white/5"></div>
            <div className="absolute left-3/4 inset-y-0 w-px bg-white/5"></div>
@@ -266,26 +375,47 @@ export default function PremiumTunerApp() {
            })}
         </div>
 
-        {/* String Grid */}
+        {/* Khối Lưới Chọn Dây (Manual Click) */}
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-8">
           {INSTRUMENTS[insType].notes.map((n, i) => (
-            <button key={i} onClick={()=>{setMode("manual"); setActiveNoteIdx(i); setNoteName(n.display);}} className={`py-4 rounded-2xl border-2 transition-all relative ${tunedStatus[i] ? "bg-emerald-50 border-emerald-200 text-emerald-600" : activeNoteIdx === i ? "bg-white border-slate-900 text-slate-900 shadow-xl -translate-y-1 font-black" : "bg-white border-slate-100 text-slate-400 hover:border-slate-200"}`}>
+            <button key={i} onClick={()=>{setMode("manual"); setActiveNoteIdx(i); setNoteName(n.display);}} className={`py-4 rounded-2xl border-2 transition-all relative ${
+              tunedStatus[i] 
+                ? "bg-emerald-50 border-emerald-200 text-emerald-600 dark:bg-emerald-950/20 dark:border-emerald-800 dark:text-emerald-400" 
+                : activeNoteIdx === i 
+                  ? "bg-white border-slate-900 text-slate-900 dark:bg-slate-800 dark:border-slate-100 dark:text-white shadow-xl -translate-y-1 font-black" 
+                  : "bg-white border-slate-100 text-slate-400 hover:border-slate-200 dark:bg-slate-950 dark:border-slate-900 dark:text-slate-500"
+            }`}>
               <div className="text-xs font-black">{n.display}</div>
               {tunedStatus[i] && <div className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-emerald-500 text-white rounded-full text-[10px] flex items-center justify-center border-2 border-white shadow-lg">✓</div>}
             </button>
           ))}
         </div>
 
-        <button onClick={isListening ? () => setIsListening(false) : startTuning} className={`w-full py-5 rounded-3xl font-black text-sm tracking-widest transition-all active:scale-[0.98] shadow-xl ${isListening ? "bg-white border-2 border-slate-100 text-slate-400" : "bg-slate-900 text-white hover:bg-black shadow-slate-200"}`}>{isListening ? "STOP TUNING" : "START TUNING FREE"}</button>
+        {/* Nút nguồn kích hoạt chính */}
+        <button 
+          onClick={isListening ? () => setIsListening(false) : startTuning} 
+          className={`w-full py-5 rounded-3xl font-black text-sm tracking-widest transition-all active:scale-[0.98] shadow-xl ${
+            isListening 
+              ? "bg-white border-2 border-slate-100 text-slate-400 dark:bg-slate-950 dark:border-slate-900 dark:text-slate-600" 
+              : "bg-slate-900 text-white hover:bg-black dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 shadow-slate-200 dark:shadow-none"
+          }`}
+        >
+          {isListening ? t.stopBtn.toUpperCase() : t.startBtn}
+        </button>
       </div>
 
+      {/* KHU VỰC QUẢNG CÁO ĐƠN VỊ 468X60 CỐ ĐỊNH */}
       <AdBanner />
 
-      {/* SEO Section */}
-      <article className="w-full max-w-2xl mt-10 p-8 border-t border-slate-200 text-slate-400 text-[11px] leading-relaxed text-center">
-        <h2 className="text-slate-600 font-black text-xs mb-4 uppercase tracking-[0.2em]">Máy Chỉnh Dây Đàn Guitar Online Miễn Phí Tốt Nhất</h2>
-        <p className="mb-4">Chào mừng đến với hệ thống <strong>Tuner Pro miễn phí</strong>. Đây là phần mềm <strong>lên dây đàn guitar trực tuyến free</strong> chuẩn xác nhất cho trình duyệt. Chúng tôi hỗ trợ <strong>máy chỉnh dây đàn ukulele online miễn phí</strong> và guitar acoustic độ nhạy cao.</p>
-        <p>Công cụ <strong>lên dây đàn guitar trực tuyến miễn phí</strong> tích hợp bộ lọc tạp âm chuyên nghiệp, giúp bạn chỉnh đàn chuẩn tone ngay cả trong môi trường ồn ào. Dễ dàng sử dụng cho cả người mới bắt đầu và nghệ sĩ biểu diễn chuyên nghiệp.</p>
+      {/* KHỐI NỘI DUNG NGỮ NGHĨA DÀNH CHO SEO GOOGLE BOT */}
+      <article className={`w-full max-w-2xl mt-10 p-8 border-t text-[11px] leading-relaxed text-center ${
+        theme === "light" ? "border-slate-200 text-slate-400" : "border-slate-800 text-slate-500"
+      }`}>
+        <h2 className={`font-black text-xs mb-4 uppercase tracking-[0.2em] ${theme === "light" ? "text-slate-600" : "text-slate-400"}`}>
+          {t.seoHead}
+        </h2>
+        <p className="mb-4">{t.seoP1}</p>
+        <p>{t.seoP2}</p>
       </article>
     </main>
   );
