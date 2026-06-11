@@ -2,6 +2,11 @@
 
 import { useState, useRef, useEffect } from "react";
 
+const SEO_CONFIG = {
+  title: "Tuner Pro - Máy Chỉnh Dây Đàn Guitar & Ukulele Online Chuẩn Xác",
+  description: "Ứng dụng chỉnh dây đàn Guitar và Ukulele trực tuyến miễn phí. Tích hợp bộ lọc chống tạp âm 3 tầng, thuật toán ổn định dao động tần số độ chính xác cực cao."
+};
+
 type NoteConfig = { name: string; display: string; baseFreq: number };
 type InstrumentKey = "guitar" | "ukulele";
 
@@ -45,7 +50,7 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   }
   rms = Math.sqrt(rms / SIZE);
 
-  // --- TẦNG 2: CỔNG NHIỄU ÂM LƯỢNG (Tăng từ 0.01 lên 0.028 để loại tạp âm nền) ---
+  // TẦNG LỌC NHIỄU 2: Cổng nhiễu âm lượng động (Khử tạp âm nền)
   if (rms < 0.028) return -1; 
 
   let r1 = 0, r2 = SIZE - 1, thres = 0.2;
@@ -77,7 +82,7 @@ function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   return sampleRate / maxpos;
 }
 
-export default function AdvancedTuner() {
+export default function CompleteAdvancedTuner() {
   const [insType, setInsType] = useState<InstrumentKey>("guitar");
   const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [activeNoteIdx, setActiveNoteIdx] = useState<number>(0);
@@ -98,7 +103,6 @@ export default function AdvancedTuner() {
   const animationRef = useRef<number | null>(null);
   const smoothCentsRef = useRef<number>(0);
   
-  // Bộ nhớ đệm xử lý ổn định tần số và bộ đếm xác thực khung hình
   const pitchHistoryRef = useRef<number[]>([]);
   const lastValidPitchRef = useRef<number>(0);
   const consecutiveMatchCountRef = useRef<number>(0);
@@ -119,6 +123,12 @@ export default function AdvancedTuner() {
 
   useEffect(() => { resetTunerStatus(); }, [insType, semitoneOffset]);
 
+  useEffect(() => {
+    document.title = SEO_CONFIG.title;
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) metaDesc.setAttribute("content", SEO_CONFIG.description);
+  }, []);
+
   const resetTunerStatus = () => {
     setTunedStatus(new Array(INSTRUMENTS[insTypeRef.current].notes.length).fill(false));
     setShowSuccess(false);
@@ -135,13 +145,13 @@ export default function AdvancedTuner() {
     const osc = ctx.createOscillator();
     const gainNode = ctx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-    gainNode.gain.setValueAtTime(0.15, ctx.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime); 
+    gainNode.gain.setValueAtTime(0.12, ctx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
     osc.connect(gainNode);
     gainNode.connect(ctx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.3);
+    osc.stop(ctx.currentTime + 0.35);
   };
 
   const startTuner = async () => {
@@ -154,32 +164,30 @@ export default function AdvancedTuner() {
       
       const source = audioCtx.createMediaStreamSource(stream);
 
-      // =========================================================
-      // TẦNG 1: THIẾT LẬP BỘ LỌC TẦN SỐ VẬT LÝ (AUDIO FILTERS)
-      // =========================================================
-      // Bộ lọc cắt bỏ các dải tần siêu trầm âm u dưới 65Hz
+      // TẦNG LỌC NHIỄU 1: Bộ lọc thông dải phần cứng (Cắt <65Hz và >460Hz)
       const highpassFilter = audioCtx.createBiquadFilter();
       highpassFilter.type = "highpass";
       highpassFilter.frequency.setValueAtTime(65, audioCtx.currentTime);
 
-      // Bộ lọc cắt bỏ dải tần cao của tiếng rít quạt, tiếng người nói trên 480Hz
       const lowpassFilter = audioCtx.createBiquadFilter();
       lowpassFilter.type = "lowpass";
-      lowpassFilter.frequency.setValueAtTime(480, audioCtx.currentTime);
+      lowpassFilter.frequency.setValueAtTime(460, audioCtx.currentTime);
 
-      // Chuỗi kết nối phần cứng mạng âm thanh
       source.connect(highpassFilter);
       highpassFilter.connect(lowpassFilter);
       lowpassFilter.connect(analyser);
-      // =========================================================
 
       audioCtxRef.current = audioCtx;
       analyserRef.current = analyser;
       bufferRef.current = new Float32Array(analyser.fftSize);
       
       setIsListening(true);
+
+      // Gửi thông báo ẩn danh lên Server để bắn qua bot Telegram bảo mật
+      fetch("/api/notify", { method: "POST" }).catch(() => {});
+
     } catch (err) {
-      alert("Không thể kết nối mic. Vui lòng cấp quyền truy cập microphone!");
+      alert("Không thể kết nối mic. Vui lòng cấp quyền Microphone cho trang web!");
     }
   };
 
@@ -229,24 +237,22 @@ export default function AdvancedTuner() {
       const analyser = analyserRef.current!;
       const buffer = bufferRef.current!;
       
-      analyser.getFloatTimeDomainData(buffer as any);
+      analyser.getFloatTimeDomainData(buffer as any); 
       const rawPitch = autoCorrelate(buffer, audioCtxRef.current!.sampleRate);
 
       let currentCents = 0;
 
-      if (rawPitch !== -1 && rawPitch > 65 && rawPitch < 480) {
+      if (rawPitch !== -1 && rawPitch > 65 && rawPitch < 460) {
         
-        // --- TẦNG 3: BỘ ĐẾM XÁC THỰC KHUNG HÌNH (Chống tiếng động lách cách đột ngột) ---
-        // So sánh tần số vừa nhận với tần số của khung hình ngay trước đó
+        // TẦNG LỌC NHIỄU 3: Xác thực khung hình liên tục liên tiếp chống tạp âm tức thời
         if (Math.abs(rawPitch - lastValidPitchRef.current) < 3) {
           consecutiveMatchCountRef.current += 1;
         } else {
-          consecutiveMatchCountRef.current = 0; // Reset nếu có biến động đột ngột
+          consecutiveMatchCountRef.current = 0;
         }
         
         lastValidPitchRef.current = rawPitch;
 
-        // Chỉ chấp nhận và xử lý nếu tần số giữ vững trong ít nhất 3 khung hình liên tiếp
         if (consecutiveMatchCountRef.current >= 3) {
           const history = pitchHistoryRef.current;
           history.push(rawPitch);
@@ -324,10 +330,10 @@ export default function AdvancedTuner() {
   };
 
   const getStringGuidance = () => {
-    if (noteName === "--") return { text: "Hãy gảy thử một dây", style: "text-slate-500" };
-    if (Math.abs(cents) < 3) return { text: "Chuẩn! ✓ Perfect", style: "text-emerald-400 font-bold animate-pulse" };
-    if (cents > 3) return { text: "Quá Căng ↗ (Hãy xả dây xuống)", style: "text-rose-400 font-semibold" };
-    return { text: "Quá Chùng ↘ (Hãy vặn dây lên)", style: "text-amber-400 font-semibold" };
+    if (noteName === "--") return { text: "Hãy gảy thử một dây đàn", style: "text-slate-500" };
+    if (Math.abs(cents) < 3) return { text: "Chuẩn xác! ✓ Chuẩn", style: "text-emerald-400 font-bold animate-pulse" };
+    if (cents > 3) return { text: "Quá Căng ↗ (Hãy xả trùng dây xuống)", style: "text-rose-400 font-semibold" };
+    return { text: "Quá Chùng ↘ (Hãy vặn căng dây lên)", style: "text-amber-400 font-semibold" };
   };
 
   const guidance = getStringGuidance();
@@ -335,6 +341,8 @@ export default function AdvancedTuner() {
   return (
     <main className="bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 min-h-screen flex flex-col items-center justify-center p-4 text-white font-sans relative">
       
+      <h1 className="sr-only">Tuner Pro - Máy chỉnh dây đàn guitar online chất lượng cao chống nhiễu</h1>
+
       <div className="bg-slate-900/60 backdrop-blur-2xl p-6 rounded-3xl border border-slate-800/80 w-full max-w-sm text-center shadow-2xl relative overflow-hidden">
         
         {/* POPUP THÀNH CÔNG */}
@@ -383,7 +391,7 @@ export default function AdvancedTuner() {
                 onClick={() => setSemitoneOffset(opt.semitones)}
                 className={`py-1.5 rounded-lg text-[9px] font-black transition-all ${
                   semitoneOffset === opt.semitones
-                    ? "bg-emerald-500 text-slate-950 shadow-md"
+                    ? "bg-emerald-500 text-slate-950 shadow-md font-black"
                     : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/30"
                 }`}
               >
@@ -463,7 +471,7 @@ export default function AdvancedTuner() {
                   style={{ width: `${thickness}px` }}
                 />
                 <span className={`text-[8px] ${isNoteActive ? "text-slate-300 font-bold" : "text-slate-600"}`}>
-                  index + 1
+                  {index + 1}
                 </span>
               </div>
             );
