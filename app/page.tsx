@@ -2,31 +2,39 @@
 
 import { useState, useRef, useEffect } from "react";
 
-type NoteConfig = { name: string; display: string; freq: number };
+type NoteConfig = { name: string; display: string; baseFreq: number };
 type InstrumentKey = "guitar" | "ukulele";
 
 const INSTRUMENTS: Record<InstrumentKey, { name: string; notes: NoteConfig[] }> = {
   guitar: {
     name: "Guitar",
     notes: [
-      { name: "E2", display: "E", freq: 82.41 },
-      { name: "A2", display: "A", freq: 110.00 },
-      { name: "D3", display: "D", freq: 146.83 },
-      { name: "G3", display: "G", freq: 196.00 },
-      { name: "B3", display: "B", freq: 246.94 },
-      { name: "E4", display: "E", freq: 329.63 }
+      { name: "E2", display: "E", baseFreq: 82.41 },
+      { name: "A2", display: "A", baseFreq: 110.00 },
+      { name: "D3", display: "D", baseFreq: 146.83 },
+      { name: "G3", display: "G", baseFreq: 196.00 },
+      { name: "B3", display: "B", baseFreq: 246.94 },
+      { name: "E4", display: "E", baseFreq: 329.63 }
     ]
   },
   ukulele: {
     name: "Ukulele",
     notes: [
-      { name: "G4", display: "G", freq: 392.00 },
-      { name: "C4", display: "C", freq: 261.63 },
-      { name: "E4", display: "E", freq: 329.63 },
-      { name: "A4", display: "A", freq: 440.00 }
+      { name: "G4", display: "G", baseFreq: 392.00 },
+      { name: "C4", display: "C", baseFreq: 261.63 },
+      { name: "E4", display: "E", baseFreq: 329.63 },
+      { name: "A4", display: "A", baseFreq: 440.00 }
     ]
   }
 };
+
+const OFFSET_OPTIONS = [
+  { label: "-1 Cung", semitones: -2 },
+  { label: "-0.5 Cung", semitones: -1 },
+  { label: "Chuẩn", semitones: 0 },
+  { label: "+0.5 Cung", semitones: 1 },
+  { label: "+1 Cung", semitones: 2 }
+];
 
 function autoCorrelate(buffer: Float32Array, sampleRate: number): number {
   let SIZE = buffer.length;
@@ -71,6 +79,7 @@ export default function AdvancedTuner() {
   const [insType, setInsType] = useState<InstrumentKey>("guitar");
   const [mode, setMode] = useState<"auto" | "manual">("auto");
   const [activeNoteIdx, setActiveNoteIdx] = useState<number>(0);
+  const [semitoneOffset, setSemitoneOffset] = useState<number>(0);
   
   const [tunedStatus, setTunedStatus] = useState<boolean[]>(new Array(6).fill(false));
   const [showSuccess, setShowSuccess] = useState<boolean>(false);
@@ -86,20 +95,23 @@ export default function AdvancedTuner() {
   const bufferRef = useRef<Float32Array | null>(null);
   const animationRef = useRef<number | null>(null);
   const smoothCentsRef = useRef<number>(0);
+  const pitchHistoryRef = useRef<number[]>([]);
 
   const insTypeRef = useRef(insType);
   const modeRef = useRef(mode);
   const activeNoteIdxRef = useRef(activeNoteIdx);
   const tunedStatusRef = useRef(tunedStatus);
   const showSuccessRef = useRef(showSuccess);
+  const semitoneOffsetRef = useRef(semitoneOffset);
 
   useEffect(() => { insTypeRef.current = insType; }, [insType]);
   useEffect(() => { modeRef.current = mode; }, [mode]);
   useEffect(() => { activeNoteIdxRef.current = activeNoteIdx; }, [activeNoteIdx]);
   useEffect(() => { tunedStatusRef.current = tunedStatus; }, [tunedStatus]);
   useEffect(() => { showSuccessRef.current = showSuccess; }, [showSuccess]);
+  useEffect(() => { semitoneOffsetRef.current = semitoneOffset; }, [semitoneOffset]);
 
-  useEffect(() => { resetTunerStatus(); }, [insType]);
+  useEffect(() => { resetTunerStatus(); }, [insType, semitoneOffset]);
 
   const resetTunerStatus = () => {
     setTunedStatus(new Array(INSTRUMENTS[insTypeRef.current].notes.length).fill(false));
@@ -107,28 +119,22 @@ export default function AdvancedTuner() {
     setNoteName("--");
     setFrequency(0);
     setCents(0);
+    pitchHistoryRef.current = [];
   };
 
-  // Hàm tự tổng hợp âm thanh "Bính" ngọt ngào khi lên dây chuẩn
   const playSuccessSound = () => {
     const ctx = audioCtxRef.current;
     if (!ctx) return;
-
     const osc = ctx.createOscillator();
     const gainNode = ctx.createGain();
-
     osc.type = "sine";
-    osc.frequency.setValueAtTime(523.25, ctx.currentTime); // Tần số nốt C5 nghe rất thanh thoát
-    
-    // Tạo hiệu ứng âm thanh nhỏ dần (Fade out)
-    gainNode.gain.setValueAtTime(0.2, ctx.currentTime);
-    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+    gainNode.gain.setValueAtTime(0.15, ctx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
     osc.connect(gainNode);
     gainNode.connect(ctx.destination);
-
     osc.start();
-    osc.stop(ctx.currentTime + 0.4);
+    osc.stop(ctx.currentTime + 0.3);
   };
 
   const startTuner = async () => {
@@ -152,12 +158,17 @@ export default function AdvancedTuner() {
     }
   };
 
+  const getTargetFrequency = (baseFreq: number) => {
+    return baseFreq * Math.pow(2, semitoneOffsetRef.current / 12);
+  };
+
   const processPitch = (freq: number) => {
     const currentNotes = INSTRUMENTS[insTypeRef.current].notes;
     
     if (modeRef.current === "manual") {
       const targetNote = currentNotes[activeNoteIdxRef.current];
-      let calculatedCents = Math.round(1200 * Math.log2(freq / targetNote.freq));
+      const targetFreq = getTargetFrequency(targetNote.baseFreq);
+      let calculatedCents = Math.round(1200 * Math.log2(freq / targetFreq));
       return {
         name: targetNote.display,
         cents: Math.max(-50, Math.min(50, calculatedCents)),
@@ -166,16 +177,17 @@ export default function AdvancedTuner() {
     }
     
     let closestIdx = 0;
-    let minDiff = Math.abs(freq - currentNotes[0].freq);
+    let minDiff = Math.abs(freq - getTargetFrequency(currentNotes[0].baseFreq));
     for (let i = 1; i < currentNotes.length; i++) {
-      let diff = Math.abs(freq - currentNotes[i].freq);
+      let diff = Math.abs(freq - getTargetFrequency(currentNotes[i].baseFreq));
       if (diff < minDiff) {
         minDiff = diff;
         closestIdx = i;
       }
     }
     const targetNote = currentNotes[closestIdx];
-    let calculatedCents = Math.round(1200 * Math.log2(freq / targetNote.freq));
+    const targetFreq = getTargetFrequency(targetNote.baseFreq);
+    let calculatedCents = Math.round(1200 * Math.log2(freq / targetFreq));
     return {
       name: targetNote.display,
       cents: Math.max(-50, Math.min(50, calculatedCents)),
@@ -193,13 +205,18 @@ export default function AdvancedTuner() {
       const buffer = bufferRef.current!;
       
       analyser.getFloatTimeDomainData(buffer as any);
-      const pitch = autoCorrelate(buffer, audioCtxRef.current!.sampleRate);
+      const rawPitch = autoCorrelate(buffer, audioCtxRef.current!.sampleRate);
 
       let currentCents = 0;
 
-      if (pitch !== -1 && pitch > 50 && pitch < 500) {
-        setFrequency(pitch);
-        const result = processPitch(pitch);
+      if (rawPitch !== -1 && rawPitch > 50 && rawPitch < 500) {
+        const history = pitchHistoryRef.current;
+        history.push(rawPitch);
+        if (history.length > 5) history.shift();
+        
+        const stablePitch = history.reduce((a, b) => a + b, 0) / history.length;
+        setFrequency(stablePitch);
+        const result = processPitch(stablePitch);
         
         setNoteName(result.name);
         currentCents = result.cents;
@@ -208,13 +225,9 @@ export default function AdvancedTuner() {
           setActiveNoteIdx(result.index);
         }
 
-        // KHI ĐÚNG TẦN SỐ (< 3 CENTS)
         if (Math.abs(result.cents) < 3) {
           if (!tunedStatusRef.current[result.index]) {
-            // 1. Phát âm thanh báo thành công ngay lập tức
             playSuccessSound();
-
-            // 2. Cập nhật mảng tick xanh OK
             setTunedStatus((prev) => {
               const updated = [...prev];
               updated[result.index] = true;
@@ -247,7 +260,7 @@ export default function AdvancedTuner() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    const r = 100;
+    const r = 90;
 
     ctx.beginPath();
     ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.25);
@@ -271,12 +284,11 @@ export default function AdvancedTuner() {
     ctx.shadowBlur = 0;
   };
 
-  // Hàm helper tính toán chuỗi chỉ dẫn Tăng / Giảm dây dựa trên cents
   const getStringGuidance = () => {
     if (noteName === "--") return { text: "Hãy gảy thử một dây", style: "text-slate-500" };
     if (Math.abs(cents) < 3) return { text: "Chuẩn! ✓ Perfect", style: "text-emerald-400 font-bold animate-pulse" };
-    if (cents > 3) return { text: "Quá Căng ↗ (Hãy xả/giảm dây xuống)", style: "text-rose-400 font-semibold" };
-    return { text: "Quá Chùng ↘ (Hãy vặn/tăng dây lên)", style: "text-amber-400 font-semibold" };
+    if (cents > 3) return { text: "Quá Căng ↗ (Hãy xả dây xuống)", style: "text-rose-400 font-semibold" };
+    return { text: "Quá Chùng ↘ (Hãy vặn dây lên)", style: "text-amber-400 font-semibold" };
   };
 
   const guidance = getStringGuidance();
@@ -294,7 +306,7 @@ export default function AdvancedTuner() {
             </div>
             <h2 className="text-2xl font-black text-emerald-400 tracking-tight">Tuyệt Vời!</h2>
             <p className="text-sm text-slate-400 mt-2 px-4">
-              Đã chỉnh chuẩn chính xác toàn bộ {INSTRUMENTS[insType].notes.length} dây của đàn {INSTRUMENTS[insType].name}!
+              Đã chỉnh chuẩn toàn bộ {INSTRUMENTS[insType].notes.length} dây của đàn {INSTRUMENTS[insType].name}!
             </p>
             <button
               onClick={resetTunerStatus}
@@ -306,7 +318,7 @@ export default function AdvancedTuner() {
         )}
 
         {/* CHỌN NHẠC CỤ */}
-        <div className="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 mb-6">
+        <div className="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 mb-4">
           {(Object.keys(INSTRUMENTS) as InstrumentKey[]).map((key) => (
             <button
               key={key}
@@ -320,19 +332,41 @@ export default function AdvancedTuner() {
           ))}
         </div>
 
+        {/* TÙY CHỌN DỊCH CUNG */}
+        <div className="mb-4 text-left">
+          <span className="text-[10px] font-bold tracking-wider text-slate-500 uppercase block mb-1.5 px-1">
+            Tone Mục Tiêu:
+          </span>
+          <div className="grid grid-cols-5 gap-1 bg-slate-950/40 p-1 rounded-xl border border-slate-800/60">
+            {OFFSET_OPTIONS.map((opt) => (
+              <button
+                key={opt.semitones}
+                onClick={() => setSemitoneOffset(opt.semitones)}
+                className={`py-1.5 rounded-lg text-[9px] font-black transition-all ${
+                  semitoneOffset === opt.semitones
+                    ? "bg-emerald-500 text-slate-950 shadow-md"
+                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/30"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* CHỌN CHẾ ĐỘ CHỈNH */}
-        <div className="flex items-center justify-between mb-4 px-1">
-          <span className="text-sm font-semibold tracking-wider text-slate-400 uppercase">Chế độ:</span>
-          <div className="flex bg-slate-950/50 rounded-lg p-0.5 border border-slate-800/60 text-xs">
+        <div className="flex items-center justify-between mb-2 px-1">
+          <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">Chế độ:</span>
+          <div className="flex bg-slate-950/50 rounded-lg p-0.5 border border-slate-800/60 text-[10px]">
             <button
               onClick={() => setMode("auto")}
-              className={`px-3 py-1.5 font-bold rounded-md transition-all ${mode === "auto" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
+              className={`px-2.5 py-1.5 font-bold rounded-md transition-all ${mode === "auto" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
             >
               Tự Động
             </button>
             <button
               onClick={() => setMode("manual")}
-              className={`px-3 py-1.5 font-bold rounded-md transition-all ${mode === "manual" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
+              className={`px-2.5 py-1.5 font-bold rounded-md transition-all ${mode === "manual" ? "bg-emerald-500 text-slate-950 shadow" : "text-slate-400"}`}
             >
               Thủ Công
             </button>
@@ -340,43 +374,94 @@ export default function AdvancedTuner() {
         </div>
 
         {/* ĐỒ HỌA KIM ĐO */}
-        <div className="relative w-56 h-56 mx-auto flex items-center justify-center mb-2">
-          <canvas ref={canvasRef} width={220} height={220} className="absolute inset-0 w-full h-full" />
+        <div className="relative w-48 h-48 mx-auto flex items-center justify-center">
+          <canvas ref={canvasRef} width={192} height={192} className="absolute inset-0 w-full h-full" />
           <div className="text-center z-10">
-            <span className={`text-6xl font-black tracking-tighter transition-all duration-200 ${
+            <span className={`text-5xl font-black tracking-tighter transition-all duration-200 ${
               noteName === "--" ? "text-slate-700" : Math.abs(cents) < 3 ? "text-emerald-400 drop-shadow-[0_0_20px_rgba(16,185,129,0.5)]" : "text-amber-500"
             }`}>
               {noteName}
             </span>
-            <p className="text-xs font-mono text-slate-500 mt-1 tracking-wide">{cents} cents</p>
+            <p className="text-[11px] font-mono text-slate-500 mt-0.5 tracking-wide">{cents} cents</p>
           </div>
         </div>
 
-        {/* HỘP HIỂN THỊ TĂNG / GIẢM DÂY THEO THỜI GIAN THỰC */}
-        <div className="mb-4 min-h-[36px] flex items-center justify-center">
-          <div className={`text-xs px-4 py-1.5 rounded-full bg-slate-950/40 border border-slate-800/50 ${guidance.style}`}>
+        {/* HỘP HIỂN THỊ HƯỚNG DẪN TĂNG / GIẢM DÂY */}
+        <div className="mb-2 min-h-[32px] flex items-center justify-center">
+          <div className={`text-[11px] px-4 py-1 rounded-full bg-slate-950/40 border border-slate-800/50 ${guidance.style}`}>
             {guidance.text}
           </div>
         </div>
 
-        <div className="text-[11px] font-mono text-slate-500 mb-6 bg-slate-950/30 py-1.5 rounded-lg border border-slate-800/40 inline-block px-4">
+        {/* ========================================================= */}
+        {/* SƠ ĐỒ CẦN ĐÀN ĐỘNG VÀ DÂY SÁNG PHÁT SÁNG (VISUAL FRETBOARD) */}
+        {/* ========================================================= */}
+        <div className="w-full h-24 bg-gradient-to-r from-slate-950 to-slate-900 rounded-2xl border border-slate-800/80 my-4 relative flex items-center justify-around px-4 overflow-hidden shadow-inner">
+          {/* Các vạch phím đàn kim loại nằm ngang (Frets) */}
+          <div className="absolute left-1/4 top-0 bottom-0 w-[1px] bg-slate-800/60"></div>
+          <div className="absolute left-2/4 top-0 bottom-0 w-[1px] bg-slate-800/60"></div>
+          <div className="absolute left-3/4 top-0 bottom-0 w-[1px] bg-slate-800/60"></div>
+
+          {/* Vẽ các sợi dây dọc dựa theo nhạc cụ hiện tại */}
+          {INSTRUMENTS[insType].notes.map((note, index) => {
+            const isNoteActive = activeNoteIdx === index && noteName !== "--";
+            const isNoteTuned = tunedStatus[index];
+
+            // Mô phỏng độ dày vật lý của dây: Chỉ số index nhỏ (dây trầm) sẽ dày hơn
+            const totalNotes = INSTRUMENTS[insType].notes.length;
+            const thickness = Math.max(1, totalNotes - index);
+
+            // Xử lý hiệu ứng phát sáng Neon khi gảy trúng dây
+            let stringColor = "bg-slate-700";
+            if (isNoteActive) {
+              stringColor = isNoteTuned
+                ? "bg-emerald-400 shadow-[0_0_15px_#10b981] scale-x-150"
+                : "bg-amber-400 shadow-[0_0_15px_#f59e0b] scale-x-150 animate-pulse";
+            } else if (isNoteTuned) {
+              stringColor = "bg-emerald-600/40"; // Giữ màu xanh mờ nếu dây đó đã chỉnh xong
+            }
+
+            return (
+              <div key={index} className="h-full flex flex-col items-center justify-between relative w-6">
+                {/* Tên nốt nhạc ở đầu dây */}
+                <span className={`text-[9px] font-bold ${isNoteActive ? "text-white" : "text-slate-600"}`}>
+                  {note.display}
+                </span>
+
+                {/* Thân sợi dây đàn dọc */}
+                <div
+                  className={`h-[65%] rounded-full transition-all duration-200 ${stringColor}`}
+                  style={{ width: `${thickness}px` }}
+                />
+
+                {/* Số thứ tự dây ở chân đàn */}
+                <span className={`text-[8px] ${isNoteActive ? "text-slate-300 font-bold" : "text-slate-600"}`}>
+                  {index + 1}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {/* ========================================================= */}
+
+        <div className="text-[10px] font-mono text-slate-500 mb-4 bg-slate-950/30 py-1 rounded-lg border border-slate-800/40 inline-block px-3">
           Hz: <span className="text-emerald-500 font-bold">{frequency.toFixed(1)}</span>
         </div>
 
-        {/* SƠ ĐỒ CÁC DÂY ĐÀN KÈM ICON TICK ✓ */}
-        <div className="mb-6">
-          <div className="flex justify-between items-center mb-3 px-1">
-            <p className="text-xs font-medium text-slate-500 tracking-wide">
+        {/* SƠ ĐỒ NÚT BẤM CHỌN DÂY ĐÀN */}
+        <div className="mb-5">
+          <div className="flex justify-between items-center mb-2.5 px-1">
+            <p className="text-[11px] font-medium text-slate-500 tracking-wide">
               {mode === "auto" ? "🤖 Tự động bắt dây" : "👉 Chọn dây cần chỉnh"}
             </p>
             {tunedStatus.some(s => s) && (
-              <button onClick={resetTunerStatus} className="text-[10px] text-slate-500 hover:text-rose-400 transition-colors underline uppercase tracking-wider">
+              <button onClick={resetTunerStatus} className="text-[9px] text-slate-500 hover:text-rose-400 transition-colors underline uppercase tracking-wider">
                 Xóa điểm
               </button>
             )}
           </div>
           
-          <div className="flex justify-center gap-2 flex-wrap">
+          <div className="flex justify-center gap-1.5 flex-wrap">
             {INSTRUMENTS[insType].notes.map((note, index) => {
               const isNoteTuned = tunedStatus[index];
               const isNoteActive = activeNoteIdx === index;
@@ -389,7 +474,7 @@ export default function AdvancedTuner() {
                     setActiveNoteIdx(index);
                     setNoteName(note.display);
                   }}
-                  className={`w-10 h-10 rounded-full flex flex-col items-center justify-center font-bold text-xs border relative transition-all duration-300 ${
+                  className={`w-9 h-9 rounded-full flex flex-col items-center justify-center font-bold text-xs border relative transition-all duration-300 ${
                     isNoteTuned
                       ? "bg-emerald-500/20 text-emerald-400 border-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
                       : isNoteActive
@@ -398,11 +483,11 @@ export default function AdvancedTuner() {
                   }`}
                 >
                   <span>{note.display}</span>
-                  <span className="text-[8px] opacity-40 font-normal">{index + 1}</span>
+                  <span className="text-[7px] opacity-40 font-normal">{index + 1}</span>
 
-                  {/* DẤU TICK XANH KHI ĐÃ ĐÚNG DÂY */}
+                  {/* DẤU TICK ✓ */}
                   {isNoteTuned && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 bg-emerald-500 text-slate-950 rounded-full text-[9px] flex items-center justify-center font-black shadow-md border border-slate-900 animate-scale-up">
+                    <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 text-slate-950 rounded-full text-[8px] flex items-center justify-center font-black shadow border border-slate-900 animate-scale-up">
                       ✓
                     </span>
                   )}
@@ -416,12 +501,12 @@ export default function AdvancedTuner() {
         {!isListening ? (
           <button
             onClick={startTuner}
-            className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl transition-all duration-300 shadow-xl shadow-emerald-500/10"
+            className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black rounded-xl transition-all duration-300 shadow-xl shadow-emerald-500/10 text-xs tracking-wider"
           >
             KÍCH HOẠT MICROPHONE
           </button>
         ) : (
-          <div className="w-full py-3 text-xs tracking-widest text-emerald-400 font-bold bg-emerald-950/20 border border-emerald-800/30 rounded-xl animate-pulse">
+          <div className="w-full py-2.5 text-[11px] tracking-widest text-emerald-400 font-bold bg-emerald-950/20 border border-emerald-800/30 rounded-xl animate-pulse">
             🎤 ĐANG NGHE TẦN SỐ...
           </div>
         )}
