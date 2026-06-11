@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import Script from "next/script";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,6 +29,14 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
+      {/* Script tự động nạp ngầm AdSense sau khi trang web đã hiển thị xong */}
+        {/* Nhúng mã AdSense chính chủ của bạn chạy ngầm */}
+        <Script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4634321890207694"
+          crossOrigin="anonymous"
+          strategy="afterInteractive"
+        />
     </html>
   );
 }
