@@ -10,8 +10,8 @@ const TRANSLATIONS = {
   vi: {
     title: "Tuner Pro - Máy Chỉnh Dây Đàn Guitar Online Miễn Phí Chuẩn Xác Nhất",
     description: "Phần mềm lên dây đàn guitar free trực tuyến không cần tải ứng dụng. Công cụ chỉnh dây đàn guitar, ukulele chuẩn xác nhất tích hợp công nghệ chống tạp âm thông minh.",
-    autoMode: "🤖 Tự Động",
-    manualMode: "👉 Thủ Công",
+    autoMode: "🤖 Chế độ Tự Động",
+    manualMode: "👉 Chế độ Thủ Công",
     currentTarget: "Mục Tiêu Hiện Tại",
     targetFreq: "Tần Số Mục Tiêu",
     flat: "Trầm",
@@ -23,6 +23,7 @@ const TRANSLATIONS = {
     successTitle: "Hoàn Thành Hoàn Hảo!",
     successDesc: "Đã lên dây đàn thành công toàn bộ các dây nhạc cụ!",
     resetBtn: "CHỈNH LẠI TỪ ĐẦU",
+    clearBtn: "Xóa Điểm Tích",
     guidancePluck: "Gảy dây đàn bất kỳ để bắt đầu",
     guidancePerfect: "Chuẩn xác! ✓ Chuẩn Tone",
     guidanceSharp: "Quá Căng ↗ (Hãy xả trùng dây)",
@@ -34,8 +35,8 @@ const TRANSLATIONS = {
   en: {
     title: "Tuner Pro - Free Online Guitar Tuner | Accurate Audio Tool",
     description: "Free online guitar tuner app. Tune your acoustic guitar, electric guitar, and ukulele instantly in your browser with smart background noise cancellation.",
-    autoMode: "🤖 Auto",
-    manualMode: "👉 Manual",
+    autoMode: "🤖 Auto Mode",
+    manualMode: "👉 Manual Mode",
     currentTarget: "Current Target",
     targetFreq: "Target Frequency",
     flat: "Flat",
@@ -47,6 +48,7 @@ const TRANSLATIONS = {
     successTitle: "Perfectly Tuned!",
     successDesc: "All strings are perfectly set to the correct pitch!",
     resetBtn: "RESET TUNER",
+    clearBtn: "Clear Ticks",
     guidancePluck: "Pluck a string to start",
     guidancePerfect: "In Tune ✓ Perfect",
     guidanceSharp: "Too Sharp ↗ (Loosen the string)",
@@ -250,7 +252,7 @@ export default function UltimatePremiumTuner() {
     return () => cancelAnimationFrame(animationRef.current!);
   }, [isListening, lang]);
 
-  const guidance = noteName === "--" ? { t: t.guidancePluck, s: theme === "light" ? "text-slate-500" : "text-slate-400" } :
+  const guidance = noteName === "--" ? { t: t.guidancePluck, s: theme === "light" ? "text-slate-500 font-bold" : "text-slate-400 font-bold" } :
                    Math.abs(cents) < 3 ? { t: t.guidancePerfect, s: "text-emerald-600 dark:text-emerald-400 font-extrabold" } :
                    cents > 3 ? { t: t.guidanceSharp, s: "text-rose-600 dark:text-rose-400 font-bold" } : { t: t.guidanceFlat, s: "text-amber-600 dark:text-amber-400 font-bold" };
 
@@ -266,14 +268,14 @@ export default function UltimatePremiumTuner() {
         <button 
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           className={`p-2.5 rounded-xl border text-xs font-bold shadow-sm transition-all ${
-            theme === "light" ? "bg-white border-neutral-300 text-slate-700 hover:bg-slate-50" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
+            theme === "light" ? "bg-white border-neutral-200 text-slate-700 hover:bg-slate-50" : "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
           }`}
         >
           {theme === "light" ? "🌙 Dark Mode" : "☀️ Light Mode"}
         </button>
 
         <div className={`flex p-1 rounded-xl border text-xs font-bold shadow-sm ${
-          theme === "light" ? "bg-white border-neutral-300" : "bg-slate-900 border-slate-800"
+          theme === "light" ? "bg-white border-neutral-200" : "bg-slate-900 border-slate-800"
         }`}>
           <button onClick={() => setLang("en")} className={`px-4 py-1.5 rounded-lg transition-all ${lang === "en" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>English</button>
           <button onClick={() => setLang("vi")} className={`px-4 py-1.5 rounded-lg transition-all ${lang === "vi" ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900" : "text-slate-400"}`}>Tiếng Việt</button>
@@ -299,7 +301,9 @@ export default function UltimatePremiumTuner() {
           </div>
         )}
 
-        {/* Chuyển loại nhạc cụ */}
+        {/* ========================================================= */}
+        {/* ĐỔI MỚI HEADER: TÍCH HỢP NÚT GẠT SWITCH (TOGGLE) CAO CẤP */}
+        {/* ========================================================= */}
         <header className="flex justify-between items-center mb-8">
           <div className={`flex p-1 rounded-2xl border ${theme === "light" ? "bg-slate-100 border-slate-200" : "bg-slate-950 border-slate-800"}`}>
             {["guitar", "ukulele"].map((k) => (
@@ -308,10 +312,30 @@ export default function UltimatePremiumTuner() {
               }`}>{k}</button>
             ))}
           </div>
-          <div className={`text-[10px] font-black px-3 py-2 rounded-full uppercase tracking-tighter ${
-            theme === "light" ? "bg-slate-900 text-white" : "bg-white text-slate-900"
-          }`}>{mode === "auto" ? t.autoMode : t.manualMode}</div>
+          
+          {/* Component thanh gạt công tắc dạng Switch Slide */}
+          <div className="flex items-center gap-2.5">
+            <span className={`text-xs font-black tracking-tight ${theme === "light" ? "text-slate-700" : "text-slate-300"}`}>
+              {mode === "auto" ? t.autoMode : t.manualMode}
+            </span>
+            <button
+              onClick={() => setMode(mode === "auto" ? "manual" : "auto")}
+              aria-label="Toggle tuning mode"
+              className={`w-12 h-6.5 rounded-full p-1 transition-colors duration-300 relative focus:outline-none shadow-inner border ${
+                mode === "auto" 
+                  ? "bg-emerald-500 border-emerald-400" 
+                  : "bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-700"
+              }`}
+            >
+              <div
+                className={`w-4.5 h-4.5 bg-white rounded-full shadow-md transform transition-transform duration-300 ${
+                  mode === "auto" ? "translate-x-5.5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
         </header>
+        {/* ========================================================= */}
 
         {/* Khóa Tone (Standard / Drop) */}
         <div className={`grid grid-cols-3 gap-2 mb-8 p-1.5 rounded-[1.25rem] border ${
@@ -326,17 +350,14 @@ export default function UltimatePremiumTuner() {
           ))}
         </div>
 
-        {/* ========================================================= */}
-        {/* SỬA LỖI MỜ CARD: KHỐI MÀN HÌNH ĐÃ ĐƯỢC TĂNG ĐẬM CONTRAST */}
-        {/* ========================================================= */}
+        {/* Màn hình hiển thị trung tâm (High Contrast) */}
         <div className={`rounded-3xl border p-8 text-center mb-6 transition-colors duration-200 ${
-          theme === "light" ? "bg-slate-100/80 border-slate-200" : "bg-slate-950 border-slate-900"
+          theme === "light" ? "bg-slate-100/90 border-slate-200/80" : "bg-slate-950 border-slate-900"
         }`}>
           <p className={`text-[11px] font-black uppercase tracking-[0.2em] mb-2 ${
             theme === "light" ? "text-slate-600" : "text-slate-400"
           }`}>{t.currentTarget}</p>
           
-          {/* Ép cứng màu nốt nhạc sâu đậm text-slate-950 ở Light Mode */}
           <div className={`text-8xl font-black tracking-tighter leading-none transition-colors duration-200 ${
             theme === "light" ? "text-slate-950" : "text-white"
           }`}>{noteName}</div>
@@ -347,7 +368,6 @@ export default function UltimatePremiumTuner() {
             </span>
           </p>
         </div>
-        {/* ========================================================= */}
 
         {/* Thanh Meter đồ thị màu nằm ngang */}
         <div className={`relative w-full h-20 rounded-2xl overflow-hidden mb-6 border shadow-inner group ${
@@ -365,7 +385,7 @@ export default function UltimatePremiumTuner() {
           <h2 className={`text-2xl font-black tracking-tight leading-none ${guidance.s}`}>{guidance.t}</h2>
           {frequency > 0 && (
             <p className={`text-[10px] font-mono mt-2 uppercase font-bold tracking-widest ${
-              theme === "light" ? "text-slate-500" : "text-slate-400"
+              theme === "light" ? "text-slate-600" : "text-slate-400"
             }`}>{t.detected}: {frequency.toFixed(2)} Hz</p>
           )}
         </div>
@@ -385,12 +405,35 @@ export default function UltimatePremiumTuner() {
                <div key={i} className="h-full flex flex-col items-center justify-between py-2 w-8">
                  <span className={`text-[9px] font-black ${active ? "text-white" : "text-slate-700"}`}>{n.display}</span>
                  <div className={`h-[60%] rounded-full transition-all duration-300 ${active ? (tuned ? "bg-emerald-400 shadow-[0_0_15px_#10b981] scale-x-150" : "bg-amber-400 shadow-[0_0_15px_#f59e0b] scale-x-150 animate-pulse") : (tuned ? "bg-emerald-900/40" : "bg-slate-800")}`} style={{ width: thickness + "px" }} />
-                 {/* ĐÃ SỬA: Đưa về dạng biến số động {i + 1} thay vì text tĩnh */}
                  <span className={`text-[8px] font-bold ${active ? "text-slate-400" : "text-slate-800"}`}>{i + 1}</span>
                </div>
              );
            })}
         </div>
+
+        {/* ========================================================= */}
+        {/* BỔ SUNG KHU VỰC ĐIỀU HƯỚNG LƯỚI CHỌN DÂY ĐÀN KÈM NÚT CLEAR 🗑️ */}
+        {/* ========================================================= */}
+        <div className="flex justify-between items-center mb-3 px-1">
+          <p className={`text-xs font-bold tracking-wide ${theme === "light" ? "text-slate-500" : "text-slate-400"}`}>
+            {mode === "auto" ? "🤖 Automatic String Catching" : "👉 Choose a string to tune"}
+          </p>
+          
+          {/* Nút Clear xóa nhanh tích xanh */}
+          {tunedStatus.some(s => s) && (
+            <button 
+              onClick={resetTuner} 
+              className={`px-3 py-1.5 text-[11px] font-black rounded-lg border flex items-center gap-1 transition-all hover:scale-105 active:scale-95 ${
+                theme === "light" 
+                  ? "bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100" 
+                  : "bg-rose-950/20 border-rose-900/40 text-rose-400 hover:bg-rose-950/30"
+              }`}
+            >
+              🗑️ {t.clearBtn}
+            </button>
+          )}
+        </div>
+        {/* ========================================================= */}
 
         {/* Khối Lưới Chọn Dây (Manual Click) */}
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-8">
